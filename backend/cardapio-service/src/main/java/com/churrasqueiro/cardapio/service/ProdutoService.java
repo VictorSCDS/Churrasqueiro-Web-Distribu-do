@@ -6,10 +6,14 @@ import com.churrasqueiro.cardapio.dto.ProdutoResponseDTO;
 import com.churrasqueiro.cardapio.model.CategoriaProduto;
 import com.churrasqueiro.cardapio.model.Produto;
 import com.churrasqueiro.cardapio.repository.ProdutoRepository;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 public class ProdutoService {
@@ -20,6 +24,11 @@ public class ProdutoService {
         this.repository = repository;
     }
 
+    @Cacheable(
+            value = "produtos",
+            key = "(#categoria != null ? #categoria.name() : 'TODAS') + ':' + (#disponivel != null ? #disponivel : 'TODOS')",
+            unless = "#busca != null && !#busca.isBlank()"
+    )
     @Transactional(readOnly = true)
     public List<ProdutoResponseDTO> listarTodos(CategoriaProduto categoria, Boolean disponivel, String busca) {
         String termo = (busca != null && !busca.trim().isEmpty()) ? busca.trim().toLowerCase() : null;
@@ -31,9 +40,10 @@ public class ProdutoService {
                         (p.getNome() != null && p.getNome().toLowerCase().contains(termo)) ||
                         (p.getDescricao() != null && p.getDescricao().toLowerCase().contains(termo)))
                 .map(ProdutoResponseDTO::fromEntity)
-                .toList();
+                .collect(Collectors.toList());
     }
 
+    @Cacheable(value = "produto-por-id", key = "#id")
     @Transactional(readOnly = true)
     public ProdutoResponseDTO buscarPorId(Long id) {
         Produto produto = repository.findById(id)
@@ -41,6 +51,10 @@ public class ProdutoService {
         return ProdutoResponseDTO.fromEntity(produto);
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "produtos", allEntries = true),
+            @CacheEvict(value = "cardapio-estatisticas", allEntries = true)
+    })
     @Transactional
     public ProdutoResponseDTO salvar(ProdutoRequestDTO dto) {
         Produto produto = Produto.builder()
@@ -58,6 +72,11 @@ public class ProdutoService {
         return ProdutoResponseDTO.fromEntity(salvo);
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "produtos", allEntries = true),
+            @CacheEvict(value = "produto-por-id", key = "#id"),
+            @CacheEvict(value = "cardapio-estatisticas", allEntries = true)
+    })
     @Transactional
     public ProdutoResponseDTO atualizar(Long id, ProdutoRequestDTO dto) {
         Produto produto = repository.findById(id)
@@ -76,6 +95,11 @@ public class ProdutoService {
         return ProdutoResponseDTO.fromEntity(atualizado);
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "produtos", allEntries = true),
+            @CacheEvict(value = "produto-por-id", key = "#id"),
+            @CacheEvict(value = "cardapio-estatisticas", allEntries = true)
+    })
     @Transactional
     public ProdutoResponseDTO atualizarStatus(Long id, Boolean disponivel) {
         Produto produto = repository.findById(id)
@@ -86,6 +110,11 @@ public class ProdutoService {
         return ProdutoResponseDTO.fromEntity(atualizado);
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "produtos", allEntries = true),
+            @CacheEvict(value = "produto-por-id", key = "#id"),
+            @CacheEvict(value = "cardapio-estatisticas", allEntries = true)
+    })
     @Transactional
     public ProdutoResponseDTO alternarStatus(Long id) {
         Produto produto = repository.findById(id)
@@ -96,6 +125,11 @@ public class ProdutoService {
         return ProdutoResponseDTO.fromEntity(atualizado);
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "produtos", allEntries = true),
+            @CacheEvict(value = "produto-por-id", key = "#id"),
+            @CacheEvict(value = "cardapio-estatisticas", allEntries = true)
+    })
     @Transactional
     public void deletar(Long id) {
         if (!repository.existsById(id)) {
@@ -104,6 +138,7 @@ public class ProdutoService {
         repository.deleteById(id);
     }
 
+    @Cacheable(value = "cardapio-estatisticas", key = "'resumo'")
     @Transactional(readOnly = true)
     public CardapioEstatisticasDTO obterEstatisticas() {
         long total = repository.count();
