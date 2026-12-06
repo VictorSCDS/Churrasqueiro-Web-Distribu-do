@@ -1,4 +1,4 @@
-const GESTAO_API_URL = 'http://localhost:8081/api/funcionarios';
+const GESTAO_API_URL = '/api/funcionarios';
 const FUNCIONARIOS_STORAGE_KEY = 'churrasqueiro_funcionarios_local';
 
 const SEED_FUNCIONARIOS = [
@@ -44,7 +44,7 @@ function obterCacheLocal() {
 function salvarCacheLocal(lista) {
   try {
     localStorage.setItem(FUNCIONARIOS_STORAGE_KEY, JSON.stringify(lista));
-  } catch (_) {}
+  } catch (_) { }
 }
 
 const equipeService = {
