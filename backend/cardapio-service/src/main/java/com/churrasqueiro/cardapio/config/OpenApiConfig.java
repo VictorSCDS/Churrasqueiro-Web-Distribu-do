@@ -13,11 +13,11 @@ import java.util.List;
 @Configuration
 public class OpenApiConfig {
 
-    @Value ("4{server.port:8082}")
+    @Value ("${server.port:8082}")
     private String serverPort;
 
     @Bean 
-    public OpenAPI cardapioOPenAPI(){
+    public OpenAPI cardapioOpenAPI(){
         return new OpenAPI()
         .info(new Info()
             .title("O Churrasqueiro - Cardápio Service API")

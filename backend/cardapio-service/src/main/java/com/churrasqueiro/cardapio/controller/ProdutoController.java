@@ -2,7 +2,6 @@ package com.churrasqueiro.cardapio.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -101,7 +100,7 @@ public class ProdutoController {
     @PatchMapping("/{id}/status")
     @Operation(
             summary = "Alterar disponibilidade do produto",
-            description = "Define explicitamente a disponibilidade informada no corpo ou altera o status atual quando o corpo é omitidi"
+            description = "Define explicitamente a disponibilidade informada no corpo ou altera o status atual quando o corpo é omitido"
     )
     @ApiResponses({
         @ApiResponse (responseCode = "200", description= "Status de disponibilidade atualizado com sucesso"),
