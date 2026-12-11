@@ -6,6 +6,9 @@ import com.churrasqueiro.gestao.dto.LoginRequestDTO;
 import com.churrasqueiro.gestao.dto.LoginResponseDTO;
 import com.churrasqueiro.gestao.model.Funcionario;
 import com.churrasqueiro.gestao.repository.FuncionarioRepository;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +24,7 @@ public class FuncionarioService {
         this.repository = repository;
     }
 
+    @Cacheable(value = "funcionarios", key = "'todos'")
     @Transactional(readOnly = true)
     public List<FuncionarioResponseDTO> listarTodos() {
         return repository.findAll().stream()
@@ -28,6 +32,7 @@ public class FuncionarioService {
                 .collect(Collectors.toList());
     }
 
+    @Cacheable(value = "funcionario-por-id", key = "#id")
     @Transactional(readOnly = true)
     public FuncionarioResponseDTO buscarPorId(Long id) {
         Funcionario funcionario = repository.findById(id)
@@ -35,6 +40,7 @@ public class FuncionarioService {
         return FuncionarioResponseDTO.fromEntity(funcionario);
     }
 
+    @CacheEvict(value = "funcionarios", allEntries = true)
     @Transactional
     public FuncionarioResponseDTO salvar(FuncionarioRequestDTO dto) {
         if (repository.existsByEmail(dto.getEmail())) {
@@ -53,6 +59,10 @@ public class FuncionarioService {
         return FuncionarioResponseDTO.fromEntity(salvo);
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "funcionarios", allEntries = true),
+            @CacheEvict(value = "funcionario-por-id", key = "#id")
+    })
     @Transactional
     public FuncionarioResponseDTO atualizar(Long id, FuncionarioRequestDTO dto) {
         Funcionario funcionario = repository.findById(id)
@@ -73,6 +83,10 @@ public class FuncionarioService {
         return FuncionarioResponseDTO.fromEntity(atualizado);
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = "funcionarios", allEntries = true),
+            @CacheEvict(value = "funcionario-por-id", key = "#id")
+    })
     @Transactional
     public void deletar(Long id) {
         if (!repository.existsById(id)) {
