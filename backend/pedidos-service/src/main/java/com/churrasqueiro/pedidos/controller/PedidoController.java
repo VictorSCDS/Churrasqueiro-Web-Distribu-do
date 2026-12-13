@@ -2,6 +2,7 @@ package com.churrasqueiro.pedidos.controller;
 
 import com.churrasqueiro.pedidos.dto.PedidoRequestDTO;
 import com.churrasqueiro.pedidos.dto.PedidoResponseDTO;
+import com.churrasqueiro.pedidos.dto.PedidosResumoDTO;
 import com.churrasqueiro.pedidos.dto.StatusPedidoDTO;
 import com.churrasqueiro.pedidos.model.StatusPedido;
 import com.churrasqueiro.pedidos.service.PedidoService;
@@ -27,6 +28,11 @@ public class PedidoController {
         return ResponseEntity.ok(service.listarTodos(status));
     }
 
+    @GetMapping("/resumo")
+    public ResponseEntity<PedidosResumoDTO> obterResumo() {
+        return ResponseEntity.ok(service.obterResumo());
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<PedidoResponseDTO> buscarPorId(@PathVariable Long id) {
         return ResponseEntity.ok(service.buscarPorId(id));
@@ -36,6 +42,13 @@ public class PedidoController {
     public ResponseEntity<PedidoResponseDTO> criar(@RequestBody PedidoRequestDTO dto) {
         PedidoResponseDTO criado = service.criarPedido(dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(criado);
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<PedidoResponseDTO> atualizar(
+            @PathVariable Long id,
+            @RequestBody PedidoRequestDTO dto) {
+        return ResponseEntity.ok(service.atualizarPedido(id, dto));
     }
 
     @PatchMapping("/{id}/status")

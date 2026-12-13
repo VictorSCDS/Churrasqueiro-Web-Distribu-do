@@ -1,0 +1,19 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: 'gestao-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['gestao-service:8081']
+
+  - job_name: 'cardapio-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['cardapio-service:8082']
+
+  - job_name: 'pedidos-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['pedidos-service:8083']
