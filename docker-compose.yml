@@ -1,18 +1,60 @@
 services:
-  postgres:
+  postgres-gestao:
     image: docker.io/library/postgres:16-alpine
-    container_name: postgres-churrasqueiro
+    container_name: postgres-gestao-churrasqueiro
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: churrasqueiro_db
+      POSTGRES_DB: gestao_db
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_gestao_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d churrasqueiro_db"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d gestao_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - churrasqueiro-net
+
+  postgres-cardapio:
+    image: docker.io/library/postgres:16-alpine
+    container_name: postgres-cardapio-churrasqueiro
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: cardapio_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_cardapio_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d cardapio_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - churrasqueiro-net
+
+  postgres-pedidos:
+    image: docker.io/library/postgres:16-alpine
+    container_name: postgres-pedidos-churrasqueiro
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: pedidos_db
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_pedidos_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pedidos_db"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -87,7 +129,7 @@ services:
     ports:
       - "8082:8082"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/churrasqueiro_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-cardapio:5432/cardapio_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
@@ -95,7 +137,7 @@ services:
       SPRING_DATA_REDIS_PORT: ${REDIS_PORT:-6379}
       SERVER_PORT: 8082
     depends_on:
-      postgres:
+      postgres-cardapio:
         condition: service_healthy
       kafka:
         condition: service_healthy
@@ -109,14 +151,16 @@ services:
     build:
       context: ./backend/cardapio-service
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/churrasqueiro_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-cardapio:5432/cardapio_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       SERVER_PORT: 8082
     depends_on:
-      - postgres
-      - kafka
+      postgres-cardapio:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
     networks:
       - churrasqueiro-net
     restart: unless-stopped
@@ -125,14 +169,16 @@ services:
     build:
       context: ./backend/cardapio-service
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/churrasqueiro_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-cardapio:5432/cardapio_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       SERVER_PORT: 8082
     depends_on:
-      - postgres
-      - kafka
+      postgres-cardapio:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
     networks:
       - churrasqueiro-net
     restart: unless-stopped
@@ -144,7 +190,7 @@ services:
     ports:
       - "8081:8081"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/churrasqueiro_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-gestao:5432/gestao_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
@@ -152,7 +198,7 @@ services:
       SPRING_DATA_REDIS_PORT: ${REDIS_PORT:-6379}
       SERVER_PORT: 8081
     depends_on:
-      postgres:
+      postgres-gestao:
         condition: service_healthy
       kafka:
         condition: service_healthy
@@ -166,7 +212,7 @@ services:
     build:
       context: ./backend/gestao-service
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/churrasqueiro_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-gestao:5432/gestao_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
@@ -174,7 +220,7 @@ services:
       SPRING_DATA_REDIS_PORT: ${REDIS_PORT:-6379}
       SERVER_PORT: 8081
     depends_on:
-      postgres:
+      postgres-gestao:
         condition: service_healthy
       kafka:
         condition: service_healthy
@@ -188,7 +234,7 @@ services:
     build:
       context: ./backend/gestao-service
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/churrasqueiro_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-gestao:5432/gestao_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
@@ -196,7 +242,7 @@ services:
       SPRING_DATA_REDIS_PORT: ${REDIS_PORT:-6379}
       SERVER_PORT: 8081
     depends_on:
-      postgres:
+      postgres-gestao:
         condition: service_healthy
       kafka:
         condition: service_healthy
@@ -214,13 +260,13 @@ services:
     ports:
       - "8083:8083"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/churrasqueiro_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-pedidos:5432/pedidos_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       SERVER_PORT: 8083
     depends_on:
-      postgres:
+      postgres-pedidos:
         condition: service_healthy
       kafka:
         condition: service_healthy
@@ -232,14 +278,16 @@ services:
     build:
       context: ./backend/pedidos-service
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/churrasqueiro_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-pedidos:5432/pedidos_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       SERVER_PORT: 8083
     depends_on:
-      - postgres
-      - kafka
+      postgres-pedidos:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
     networks:
       - churrasqueiro-net
     restart: unless-stopped
@@ -248,14 +296,16 @@ services:
     build:
       context: ./backend/pedidos-service
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/churrasqueiro_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-pedidos:5432/pedidos_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       SERVER_PORT: 8083
     depends_on:
-      - postgres
-      - kafka
+      postgres-pedidos:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
     networks:
       - churrasqueiro-net
     restart: unless-stopped
@@ -318,7 +368,9 @@ services:
     restart: unless-stopped
 
 volumes:
-  postgres_data:
+  postgres_gestao_data:
+  postgres_cardapio_data:
+  postgres_pedidos_data:
   prometheus_data:
   grafana_data:
 
