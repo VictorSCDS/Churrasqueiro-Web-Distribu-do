@@ -44,6 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const headerSacolaCount = document.getElementById('headerSacolaCount');
   const headerSacolaTotal = document.getElementById('headerSacolaTotal');
   const inputMesaCliente = document.getElementById('inputMesaCliente');
+  const inputNomeClienteMesa = document.getElementById('inputNomeClienteMesa');
   const inputObsCliente = document.getElementById('inputObsCliente');
   const btnFinalizarPedido = document.getElementById('btnFinalizarPedido');
 
@@ -225,6 +226,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   btnAbrirSacola.addEventListener('click', () => {
+    if (isFuncionario) {
+      carregarMesasDisponiveis();
+    }
     renderizarItensSacola();
     sacolaBackdrop.style.display = 'flex';
   });
@@ -239,11 +243,123 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  const selectTipoAtendimento = document.getElementById('selectTipoAtendimento');
+  const boxMesaCliente = document.getElementById('boxMesaCliente');
+  const boxDeliveryCliente = document.getElementById('boxDeliveryCliente');
+  const inputNomeCliente = document.getElementById('inputNomeCliente');
+  const campoEnderecoWrapper = document.getElementById('campoEnderecoWrapper');
+  const inputEnderecoDelivery = document.getElementById('inputEnderecoDelivery');
+
+  function atualizarCamposAtendimento() {
+    if (!selectTipoAtendimento) return;
+    const tipo = selectTipoAtendimento.value;
+    if (boxMesaCliente) boxMesaCliente.style.display = tipo === 'PRESENCIAL' ? 'block' : 'none';
+    if (boxDeliveryCliente) boxDeliveryCliente.style.display = tipo === 'PRESENCIAL' ? 'none' : 'block';
+    if (campoEnderecoWrapper) campoEnderecoWrapper.style.display = tipo === 'DELIVERY' ? 'block' : 'none';
+  }
+
+  const MESAS_SALAO = ['Mesa 01', 'Mesa 02', 'Mesa 03', 'Mesa 04', 'Mesa 05', 'Mesa 06', 'Mesa 07', 'Mesa 08'];
+
+  async function carregarMesasDisponiveis() {
+    if (!inputMesaCliente) return;
+    const mesaParam = new URLSearchParams(window.location.search).get('mesa');
+    const valorAtual = inputMesaCliente.value;
+    let pedidosAtivos = [];
+    try {
+      const res = await fetch('/api/pedidos', { cache: 'no-store' });
+      if (res.ok) {
+        const lista = await res.json();
+        pedidosAtivos = Array.isArray(lista) ? lista.filter(p => p.status !== 'ENTREGUE') : [];
+      }
+    } catch (_) { }
+
+    inputMesaCliente.innerHTML = '';
+    let primeiraLivre = '';
+
+    MESAS_SALAO.forEach(nomeMesa => {
+      const ocupada = pedidosAtivos.some(p => (p.mesa || '').toLowerCase().includes(nomeMesa.toLowerCase()));
+      const opt = document.createElement('option');
+      opt.value = nomeMesa;
+      opt.textContent = ocupada ? `${nomeMesa} (Ocupada)` : `${nomeMesa} (Livre)`;
+      opt.disabled = ocupada;
+      if (!ocupada && !primeiraLivre) primeiraLivre = nomeMesa;
+      inputMesaCliente.appendChild(opt);
+    });
+
+    if (mesaParam && MESAS_SALAO.includes(mesaParam)) {
+      inputMesaCliente.value = mesaParam;
+    } else if (valorAtual && !inputMesaCliente.querySelector(`option[value="${valorAtual}"]`)?.disabled) {
+      inputMesaCliente.value = valorAtual;
+    } else if (primeiraLivre) {
+      inputMesaCliente.value = primeiraLivre;
+    }
+  }
+
+  if (selectTipoAtendimento) {
+    const optPresencial = selectTipoAtendimento.querySelector('option[value="PRESENCIAL"]');
+    if (optPresencial && !isFuncionario) {
+      optPresencial.remove();
+    }
+
+    try {
+      const dadosAtendimento = JSON.parse(localStorage.getItem('churrasqueiro_atendimento') || 'null');
+      if (isFuncionario) {
+        selectTipoAtendimento.value = 'PRESENCIAL';
+        const mesaParam = new URLSearchParams(window.location.search).get('mesa');
+        if (mesaParam && inputMesaCliente) {
+          inputMesaCliente.value = mesaParam;
+        }
+        carregarMesasDisponiveis();
+      } else if (dadosAtendimento && dadosAtendimento.tipo) {
+        selectTipoAtendimento.value = dadosAtendimento.tipo;
+        if (inputNomeCliente && dadosAtendimento.nome) {
+          inputNomeCliente.value = dadosAtendimento.telefone
+            ? `${dadosAtendimento.nome} - ${dadosAtendimento.telefone}`
+            : dadosAtendimento.nome;
+        }
+        if (inputEnderecoDelivery && dadosAtendimento.endereco) {
+          inputEnderecoDelivery.value = dadosAtendimento.endereco;
+        }
+      }
+    } catch (_) {}
+
+    atualizarCamposAtendimento();
+    selectTipoAtendimento.addEventListener('change', atualizarCamposAtendimento);
+  }
+
   btnFinalizarPedido.addEventListener('click', async () => {
     const sacola = obterSacola();
     if (sacola.length === 0) return;
 
-    const mesa = (inputMesaCliente.value || 'Mesa 01').trim();
+    const tipo = selectTipoAtendimento ? selectTipoAtendimento.value : 'DELIVERY';
+    let mesa = (inputMesaCliente ? inputMesaCliente.value : 'Mesa 01').trim();
+    if (tipo === 'PRESENCIAL') {
+      if (!mesa) {
+        alert('Nenhuma mesa livre selecionada.');
+        return;
+      }
+      const nomeClienteMesa = (inputNomeClienteMesa ? inputNomeClienteMesa.value : '').trim();
+      if (nomeClienteMesa) {
+        mesa = `${mesa} - ${nomeClienteMesa}`;
+      }
+    }
+
+    if (tipo === 'DELIVERY') {
+      const cliente = (inputNomeCliente ? inputNomeCliente.value : '').trim();
+      const endereco = (inputEnderecoDelivery ? inputEnderecoDelivery.value : '').trim();
+      if (!cliente || !endereco) {
+        alert('Por favor, informe seu nome/telefone e o endereço de entrega.');
+        return;
+      }
+      mesa = `Delivery - ${cliente} | ${endereco}`;
+    } else if (tipo === 'RETIRADA') {
+      const cliente = (inputNomeCliente ? inputNomeCliente.value : '').trim();
+      if (!cliente) {
+        alert('Por favor, informe seu nome e telefone para retirada no balcão.');
+        return;
+      }
+      mesa = `Retirada - ${cliente}`;
+    }
     const observacoes = (inputObsCliente.value || '').trim();
     const total = sacola.reduce((acc, cur) => acc + (cur.preco * cur.quantidade), 0);
     let numero = Math.floor(100 + Math.random() * 900);
@@ -423,7 +539,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="card-acoes-wrapper">
           <button
             type="button"
-            class="btn-card-adicionar apenas-cliente"
+            class="btn-card-adicionar"
             ${!produto.disponivel ? 'disabled' : ''}
           >
             <i class="fa-solid ${produto.disponivel ? 'fa-plus' : 'fa-ban'}"></i>

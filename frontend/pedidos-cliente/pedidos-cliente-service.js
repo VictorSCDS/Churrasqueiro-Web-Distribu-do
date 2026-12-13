@@ -1,4 +1,4 @@
-const PEDIDOS_API_URL = 'http://localhost:8083/api/pedidos';
+const PEDIDOS_API_URL = '/api/pedidos';
 const PEDIDOS_STORAGE_KEY = 'churrasqueiro_pedidos';
 
 const pedidosClienteService = {

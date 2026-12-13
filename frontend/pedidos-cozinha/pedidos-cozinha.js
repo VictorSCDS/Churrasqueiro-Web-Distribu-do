@@ -9,6 +9,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const countEmPreparo = document.getElementById('countEmPreparo');
     const countProntos = document.getElementById('countProntos');
 
+    const resumoFaturamento = document.getElementById('resumoFaturamento');
+    const resumoTicketMedio = document.getElementById('resumoTicketMedio');
+    const resumoEntregues = document.getElementById('resumoEntregues');
+
+    function formatarMoeda(valor) {
+        return Number(valor || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    async function atualizarResumoFinanceiro() {
+        if (typeof pedidosCozinhaService === 'undefined' || !pedidosCozinhaService.obterResumo) return;
+        const resumo = await pedidosCozinhaService.obterResumo();
+        if (resumoFaturamento) resumoFaturamento.textContent = formatarMoeda(resumo.faturamentoTotal);
+        if (resumoTicketMedio) resumoTicketMedio.textContent = formatarMoeda(resumo.ticketMedio);
+        if (resumoEntregues) resumoEntregues.textContent = resumo.pedidosEntregues ?? 0;
+    }
+
     function obterPedidos() {
         try {
             const data = localStorage.getItem(PEDIDOS_KEY);
@@ -36,6 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (typeof pedidosCozinhaService !== 'undefined' && pedidosCozinhaService.alterarStatus) {
             await pedidosCozinhaService.alterarStatus(pedidoId, novoStatus);
             renderizarPainel();
+            await atualizarResumoFinanceiro();
         } else {
             const pedidos = obterPedidos();
             const index = pedidos.findIndex(p => p.id === Number(pedidoId));
@@ -119,8 +136,11 @@ document.addEventListener('DOMContentLoaded', () => {
           ` : ''}
         </div>
 
-        <div class="pedido-kds-footer">
+        <div class="pedido-kds-footer" style="display: flex; gap: 8px; align-items: center;">
           ${botaoAcaoHtml}
+          <button type="button" class="btn-cancelar-pedido" data-id="${pedido.id}" title="Cancelar / Excluir Pedido" style="background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 8px; padding: 10px 12px; cursor: pointer; font-weight: 600;">
+            <i class="fa-solid fa-trash"></i>
+          </button>
         </div>
       `;
 
@@ -137,6 +157,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
             }
 
+            const btnCancelar = card.querySelector('.btn-cancelar-pedido');
+            if (btnCancelar) {
+                btnCancelar.addEventListener('click', async () => {
+                    if (!confirm(`Deseja realmente cancelar e excluir a Comanda #${pedido.id}?`)) return;
+                    if (typeof pedidosCozinhaService !== 'undefined' && pedidosCozinhaService.deletarPedido) {
+                        await pedidosCozinhaService.deletarPedido(pedido.id);
+                    } else {
+                        const filtrados = obterPedidos().filter(p => p.id !== Number(pedido.id));
+                        salvarPedidos(filtrados);
+                    }
+                    renderizarPainel();
+                    await atualizarResumoFinanceiro();
+                });
+            }
+
             containerGrid.appendChild(card);
         });
     }
@@ -146,6 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
             await pedidosCozinhaService.obterPedidos();
         }
         renderizarPainel();
+        await atualizarResumoFinanceiro();
     }
 
     btnAtualizar.addEventListener('click', sincronizarEAtualizar);

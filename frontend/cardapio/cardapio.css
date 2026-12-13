@@ -720,6 +720,12 @@ body.modo-funcionario .apenas-cliente {
   box-shadow: none;
 }
 
+.card-acoes-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .card-acoes-funcionario {
   display: flex;
   align-items: center;

@@ -159,7 +159,7 @@ class CardapioService {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 4000);
-      const res = await fetch(CARDAPIO_API_URL, { signal: controller.signal });
+      const res = await fetch(CARDAPIO_API_URL, { signal: controller.signal, cache: 'no-store' });
       clearTimeout(timeoutId);
       if (res.ok) {
         const dadosBack = await res.json();
@@ -247,11 +247,23 @@ class CardapioService {
     try {
       const url = produto.id ? `${CARDAPIO_API_URL}/${produto.id}` : CARDAPIO_API_URL;
       const method = produto.id ? 'PUT' : 'POST';
-      fetch(url, {
+      const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(produtoSalvo)
-      }).catch(() => { });
+      });
+      if (res.ok) {
+        const salvoBack = this._normalizarItem(await res.json());
+        if (salvoBack) {
+          produtoSalvo = salvoBack;
+          if (!produto.id) {
+            itens[0] = salvoBack;
+          } else {
+            itens[itens.findIndex(i => i.id === Number(produto.id))] = salvoBack;
+          }
+          this._salvarTodosNoStorage(itens);
+        }
+      }
     } catch (_) { }
 
     return produtoSalvo;
@@ -262,17 +274,23 @@ class CardapioService {
     const index = itens.findIndex(i => i.id === Number(id));
     if (index === -1) throw new Error('Produto não encontrado');
 
-    itens[index].disponivel = !itens[index].disponivel;
-    this._salvarTodosNoStorage(itens);
-
     try {
-      fetch(`${CARDAPIO_API_URL}/${id}/status`, {
+      const res = await fetch(`${CARDAPIO_API_URL}/${id}/status`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ disponivel: itens[index].disponivel })
-      }).catch(() => { });
+        cache: 'no-store'
+      });
+      if (res.ok) {
+        const atualizado = this._normalizarItem(await res.json());
+        if (atualizado) {
+          itens[index] = atualizado;
+          this._salvarTodosNoStorage(itens);
+          return atualizado;
+        }
+      }
     } catch (_) { }
 
+    itens[index].disponivel = !itens[index].disponivel;
+    this._salvarTodosNoStorage(itens);
     return itens[index];
   }
 
@@ -282,7 +300,7 @@ class CardapioService {
     this._salvarTodosNoStorage(novosItens);
 
     try {
-      fetch(`${CARDAPIO_API_URL}/${id}`, { method: 'DELETE' }).catch(() => { });
+      await fetch(`${CARDAPIO_API_URL}/${id}`, { method: 'DELETE' });
     } catch (_) { }
 
     return true;
