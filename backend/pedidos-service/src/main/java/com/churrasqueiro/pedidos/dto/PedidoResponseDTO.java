@@ -2,20 +2,38 @@ package com.churrasqueiro.pedidos.dto;
 
 import com.churrasqueiro.pedidos.model.Pedido;
 import com.churrasqueiro.pedidos.model.StatusPedido;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 
+@Schema(description = "Dados retornados na consulta ou criação de um pedido")
 public class PedidoResponseDTO {
+
+    @Schema(description = "Identificador único do pedido", example = "101")
     private Long id;
+
+    @Schema(description = "Identificação ou número da mesa", example = "Mesa 05")
     private String mesa;
+
+    @Schema(description = "Estado atual do pedido", example = "RECEBIDO")
     private StatusPedido status;
+
+    @Schema(description = "Observações gerais do pedido", example = "Sem sal grosso e molho à parte")
     private String observacoes;
+
+    @Schema(description = "Valor total do pedido", example = "129.80")
     private BigDecimal total;
+
+    @Schema(description = "Data e hora de criação do pedido", example = "2026-12-14T10:30:00")
     private LocalDateTime dataCriacao;
+
+    @Schema(description = "Data e hora de registo do pedido", example = "2026-12-14T10:30:00")
     private LocalDateTime criadoEm;
+
+    @Schema(description = "Lista de itens incluídos no pedido")
     private List<ItemPedidoResponseDTO> itens;
 
     public PedidoResponseDTO() {}

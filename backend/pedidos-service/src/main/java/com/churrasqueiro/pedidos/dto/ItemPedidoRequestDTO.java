@@ -1,10 +1,19 @@
 package com.churrasqueiro.pedidos.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import java.math.BigDecimal;
 
+@Schema(description = "Dados de um item incluído na criação de um pedido")
 public class ItemPedidoRequestDTO {
+
+    @Schema(description = "Nome do item do pedido", example = "Picanha na Brasa")
     private String nome;
+
+    @Schema(description = "Quantidade solicitada do item", example = "2")
     private Integer quantidade;
+
+    @Schema(description = "Preço unitário do item", example = "64.90")
     private BigDecimal preco;
 
     public ItemPedidoRequestDTO() {}
