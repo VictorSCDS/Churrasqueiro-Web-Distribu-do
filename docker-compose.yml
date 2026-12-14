@@ -1,5 +1,6 @@
 services:
   postgres:
+    profiles: ["pc1"]
     image: docker.io/library/postgres:16-alpine
     container_name: postgres-churrasqueiro
     restart: unless-stopped
@@ -20,23 +21,8 @@ services:
     networks:
       - churrasqueiro-net
 
-  redis:
-    image: docker.io/library/redis:7-alpine
-    container_name: redis-churrasqueiro
-    restart: unless-stopped
-    ports:
-      - "6379:6379"
-    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 5s
-    networks:
-      - churrasqueiro-net
-
   kafka:
+    profiles: ["pc1"]
     image: docker.io/apache/kafka:3.8.0
     container_name: kafka-churrasqueiro
     restart: unless-stopped
@@ -46,7 +32,7 @@ services:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_LISTENERS: PLAINTEXT://:9092,PLAINTEXT_INTERNAL://:29092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092,PLAINTEXT_INTERNAL://kafka:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://${PC1_IP}:9092,PLAINTEXT_INTERNAL://kafka:29092
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
@@ -66,6 +52,7 @@ services:
       - churrasqueiro-net
 
   kafka-ui:
+    profiles: ["pc1"]
     image: docker.io/provectuslabs/kafka-ui:latest
     container_name: kafka-ui-churrasqueiro
     restart: unless-stopped
@@ -80,10 +67,55 @@ services:
     networks:
       - churrasqueiro-net
 
+  redis-master:
+    profiles: ["pc1"]
+    image: docker.io/library/redis:7-alpine
+    container_name: redis-master
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: >
+      redis-server
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --replica-announce-ip ${PC1_IP}
+      --replica-announce-port 6379
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - churrasqueiro-net
+
+  redis-sentinel-1:
+    profiles: ["pc1"]
+    image: docker.io/library/redis:7-alpine
+    container_name: redis-sentinel-1
+    restart: unless-stopped
+    ports:
+      - "26379:26379"
+    environment:
+      PC1_IP: ${PC1_IP}
+    command: >
+      sh -c "printf 'port 26379\n
+      sentinel monitor mymaster $${PC1_IP} 6379 2\n
+      sentinel down-after-milliseconds mymaster 5000\n
+      sentinel failover-timeout mymaster 10000\n
+      sentinel parallel-syncs mymaster 1\n
+      sentinel announce-ip $${PC1_IP}\n
+      sentinel announce-port 26379\n' > /tmp/sentinel.conf && redis-sentinel /tmp/sentinel.conf"
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    networks:
+      - churrasqueiro-net
+
   cardapio-service:
+    profiles: ["pc1"]
     build:
       context: ./backend/cardapio-service
-    container_name: cardapio-service-churrasqueiro
+    container_name: cardapio-service-1
     ports:
       - "8082:8082"
     environment:
@@ -91,56 +123,24 @@ services:
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      SPRING_DATA_REDIS_HOST: ${REDIS_HOST:-redis}
-      SPRING_DATA_REDIS_PORT: ${REDIS_PORT:-6379}
+      SPRING_DATA_REDIS_SENTINEL_NODES: ${PC1_IP}:26379,${PC2_IP}:26379,${PC3_IP}:26379
       SERVER_PORT: 8082
     depends_on:
       postgres:
         condition: service_healthy
       kafka:
         condition: service_healthy
-      redis:
+      redis-master:
         condition: service_healthy
     networks:
       - churrasqueiro-net
     restart: unless-stopped
 
-  cardapio-service-2:
-    build:
-      context: ./backend/cardapio-service
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/churrasqueiro_db
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      SERVER_PORT: 8082
-    depends_on:
-      - postgres
-      - kafka
-    networks:
-      - churrasqueiro-net
-    restart: unless-stopped
-
-  cardapio-service-3:
-    build:
-      context: ./backend/cardapio-service
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/churrasqueiro_db
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      SERVER_PORT: 8082
-    depends_on:
-      - postgres
-      - kafka
-    networks:
-      - churrasqueiro-net
-    restart: unless-stopped
-
   gestao-service:
+    profiles: ["pc1"]
     build:
       context: ./backend/gestao-service
-    container_name: gestao-service-churrasqueiro
+    container_name: gestao-service-1
     ports:
       - "8081:8081"
     environment:
@@ -148,69 +148,24 @@ services:
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      SPRING_DATA_REDIS_HOST: ${REDIS_HOST:-redis}
-      SPRING_DATA_REDIS_PORT: ${REDIS_PORT:-6379}
+      SPRING_DATA_REDIS_SENTINEL_NODES: ${PC1_IP}:26379,${PC2_IP}:26379,${PC3_IP}:26379
       SERVER_PORT: 8081
     depends_on:
       postgres:
         condition: service_healthy
       kafka:
         condition: service_healthy
-      redis:
+      redis-master:
         condition: service_healthy
     networks:
       - churrasqueiro-net
     restart: unless-stopped
-
-  gestao-service-2:
-    build:
-      context: ./backend/gestao-service
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/churrasqueiro_db
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      SPRING_DATA_REDIS_HOST: ${REDIS_HOST:-redis}
-      SPRING_DATA_REDIS_PORT: ${REDIS_PORT:-6379}
-      SERVER_PORT: 8081
-    depends_on:
-      postgres:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    networks:
-      - churrasqueiro-net
-    restart: unless-stopped
-
-  gestao-service-3:
-    build:
-      context: ./backend/gestao-service
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/churrasqueiro_db
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      SPRING_DATA_REDIS_HOST: ${REDIS_HOST:-redis}
-      SPRING_DATA_REDIS_PORT: ${REDIS_PORT:-6379}
-      SERVER_PORT: 8081
-    depends_on:
-      postgres:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    networks:
-      - churrasqueiro-net
-    restart: unless-stopped
-
 
   pedidos-service:
+    profiles: ["pc1"]
     build:
       context: ./backend/pedidos-service
-    container_name: pedidos-service-churrasqueiro
+    container_name: pedidos-service-1
     ports:
       - "8083:8083"
     environment:
@@ -228,56 +183,233 @@ services:
       - churrasqueiro-net
     restart: unless-stopped
 
-  pedidos-service-2:
-    build:
-      context: ./backend/pedidos-service
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/churrasqueiro_db
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      SERVER_PORT: 8083
-    depends_on:
-      - postgres
-      - kafka
-    networks:
-      - churrasqueiro-net
-    restart: unless-stopped
-
-  pedidos-service-3:
-    build:
-      context: ./backend/pedidos-service
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/churrasqueiro_db
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
-      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      SERVER_PORT: 8083
-    depends_on:
-      - postgres
-      - kafka
-    networks:
-      - churrasqueiro-net
-    restart: unless-stopped
-
   frontend:
+    profiles: ["pc1"]
     build:
       context: ./frontend
     container_name: frontend-churrasqueiro
     ports:
       - "8080:80"
+    environment:
+      PC1_IP: ${PC1_IP}
+      PC2_IP: ${PC2_IP}
+      PC3_IP: ${PC3_IP}
     volumes:
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx.conf:/etc/nginx/templates/default.conf.template:ro
     depends_on:
       - gestao-service
-      - gestao-service-2
-      - gestao-service-3
       - cardapio-service
-      - cardapio-service-2
-      - cardapio-service-3
       - pedidos-service
-      - pedidos-service-2
-      - pedidos-service-3
+    networks:
+      - churrasqueiro-net
+    restart: unless-stopped
+
+  redis-replica-2:
+    profiles: ["pc2"]
+    image: docker.io/library/redis:7-alpine
+    container_name: redis-replica-2
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: >
+      redis-server
+      --replicaof ${PC1_IP} 6379
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --replica-announce-ip ${PC2_IP}
+      --replica-announce-port 6379
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - churrasqueiro-net
+
+  redis-sentinel-2:
+    profiles: ["pc2"]
+    image: docker.io/library/redis:7-alpine
+    container_name: redis-sentinel-2
+    restart: unless-stopped
+    ports:
+      - "26379:26379"
+    environment:
+      PC1_IP: ${PC1_IP}
+      PC2_IP: ${PC2_IP}
+    command: >
+      sh -c "printf 'port 26379\n
+      sentinel monitor mymaster $${PC1_IP} 6379 2\n
+      sentinel down-after-milliseconds mymaster 5000\n
+      sentinel failover-timeout mymaster 10000\n
+      sentinel parallel-syncs mymaster 1\n
+      sentinel announce-ip $${PC2_IP}\n
+      sentinel announce-port 26379\n' > /tmp/sentinel.conf && redis-sentinel /tmp/sentinel.conf"
+    depends_on:
+      redis-replica-2:
+        condition: service_healthy
+    networks:
+      - churrasqueiro-net
+
+  cardapio-service-2:
+    profiles: ["pc2"]
+    build:
+      context: ./backend/cardapio-service
+    container_name: cardapio-service-2
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5432/churrasqueiro_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
+      SPRING_DATA_REDIS_SENTINEL_NODES: ${PC1_IP}:26379,${PC2_IP}:26379,${PC3_IP}:26379
+      SERVER_PORT: 8082
+    depends_on:
+      redis-replica-2:
+        condition: service_healthy
+    networks:
+      - churrasqueiro-net
+    restart: unless-stopped
+
+  gestao-service-2:
+    profiles: ["pc2"]
+    build:
+      context: ./backend/gestao-service
+    container_name: gestao-service-2
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5432/churrasqueiro_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
+      SPRING_DATA_REDIS_SENTINEL_NODES: ${PC1_IP}:26379,${PC2_IP}:26379,${PC3_IP}:26379
+      SERVER_PORT: 8081
+    depends_on:
+      redis-replica-2:
+        condition: service_healthy
+    networks:
+      - churrasqueiro-net
+    restart: unless-stopped
+
+  pedidos-service-2:
+    profiles: ["pc2"]
+    build:
+      context: ./backend/pedidos-service
+    container_name: pedidos-service-2
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5432/churrasqueiro_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
+      SERVER_PORT: 8083
+    networks:
+      - churrasqueiro-net
+    restart: unless-stopped
+
+  redis-replica-3:
+    profiles: ["pc3"]
+    image: docker.io/library/redis:7-alpine
+    container_name: redis-replica-3
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: >
+      redis-server
+      --replicaof ${PC1_IP} 6379
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --replica-announce-ip ${PC3_IP}
+      --replica-announce-port 6379
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - churrasqueiro-net
+
+  redis-sentinel-3:
+    profiles: ["pc3"]
+    image: docker.io/library/redis:7-alpine
+    container_name: redis-sentinel-3
+    restart: unless-stopped
+    ports:
+      - "26379:26379"
+    environment:
+      PC1_IP: ${PC1_IP}
+      PC3_IP: ${PC3_IP}
+    command: >
+      sh -c "printf 'port 26379\n
+      sentinel monitor mymaster $${PC1_IP} 6379 2\n
+      sentinel down-after-milliseconds mymaster 5000\n
+      sentinel failover-timeout mymaster 10000\n
+      sentinel parallel-syncs mymaster 1\n
+      sentinel announce-ip $${PC3_IP}\n
+      sentinel announce-port 26379\n' > /tmp/sentinel.conf && redis-sentinel /tmp/sentinel.conf"
+    depends_on:
+      redis-replica-3:
+        condition: service_healthy
+    networks:
+      - churrasqueiro-net
+
+  cardapio-service-3:
+    profiles: ["pc3"]
+    build:
+      context: ./backend/cardapio-service
+    container_name: cardapio-service-3
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5432/churrasqueiro_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
+      SPRING_DATA_REDIS_SENTINEL_NODES: ${PC1_IP}:26379,${PC2_IP}:26379,${PC3_IP}:26379
+      SERVER_PORT: 8082
+    depends_on:
+      redis-replica-3:
+        condition: service_healthy
+    networks:
+      - churrasqueiro-net
+    restart: unless-stopped
+
+  gestao-service-3:
+    profiles: ["pc3"]
+    build:
+      context: ./backend/gestao-service
+    container_name: gestao-service-3
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5432/churrasqueiro_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
+      SPRING_DATA_REDIS_SENTINEL_NODES: ${PC1_IP}:26379,${PC2_IP}:26379,${PC3_IP}:26379
+      SERVER_PORT: 8081
+    depends_on:
+      redis-replica-3:
+        condition: service_healthy
+    networks:
+      - churrasqueiro-net
+    restart: unless-stopped
+
+  pedidos-service-3:
+    profiles: ["pc3"]
+    build:
+      context: ./backend/pedidos-service
+    container_name: pedidos-service-3
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5432/churrasqueiro_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
+      SERVER_PORT: 8083
     networks:
       - churrasqueiro-net
     restart: unless-stopped
