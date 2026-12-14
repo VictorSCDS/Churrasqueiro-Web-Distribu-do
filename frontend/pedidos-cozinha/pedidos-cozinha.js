@@ -117,6 +117,19 @@ document.addEventListener('DOMContentLoaded', () => {
         `;
             }
 
+            const formaPgto = pedido.formaPagamento || 'ESPECIE';
+            const statusPgto = pedido.statusPagamento || 'PENDENTE';
+            const isPago = statusPgto === 'PAGO';
+            const pagamentoHtml = `
+              <div style="margin-top: 10px; padding: 8px 12px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; background: ${isPago ? 'rgba(16, 185, 129, 0.12)' : 'rgba(245, 158, 11, 0.12)'}; border: 1px solid ${isPago ? 'rgba(16, 185, 129, 0.35)' : 'rgba(245, 158, 11, 0.35)'}; color: ${isPago ? '#34d399' : '#fbbf24'}; font-size: 0.8rem; font-weight: 700;">
+                <span>
+                  <i class="fa-solid ${isPago ? 'fa-circle-check' : 'fa-clock'}"></i>
+                  ${formaPgto} • ${statusPgto}
+                </span>
+                ${!isPago ? `<button type="button" class="btn-confirmar-pgto" data-id="${pedido.id}" style="background: #10b981; color: #052e16; border: none; border-radius: 6px; padding: 4px 10px; font-weight: 700; cursor: pointer; font-size: 0.75rem;">Confirmar</button>` : ''}
+              </div>
+            `;
+
             card.innerHTML = `
         <div class="pedido-kds-header">
           <span class="pedido-numero-tag">Comanda #${pedido.id}</span>
@@ -134,6 +147,8 @@ document.addEventListener('DOMContentLoaded', () => {
               <span>Obs: ${pedido.observacoes}</span>
             </div>
           ` : ''}
+
+          ${pagamentoHtml}
         </div>
 
         <div class="pedido-kds-footer" style="display: flex; gap: 8px; align-items: center;">
@@ -154,6 +169,16 @@ document.addEventListener('DOMContentLoaded', () => {
                     } else if (pedido.status === 'PRONTO') {
                         alterarStatusPedido(pedido.id, 'ENTREGUE');
                     }
+                });
+            }
+
+            const btnConfirmarPgto = card.querySelector('.btn-confirmar-pgto');
+            if (btnConfirmarPgto) {
+                btnConfirmarPgto.addEventListener('click', async () => {
+                    if (typeof pedidosCozinhaService !== 'undefined' && pedidosCozinhaService.confirmarPagamento) {
+                        await pedidosCozinhaService.confirmarPagamento(pedido.id);
+                    }
+                    renderizarPainel();
                 });
             }
 
