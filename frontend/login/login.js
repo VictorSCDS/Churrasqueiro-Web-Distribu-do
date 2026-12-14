@@ -82,3 +82,69 @@ form.addEventListener('submit', async (e) => {
     btnSubmit.textContent = textoOriginal;
   }
 });
+const btnEsqueciSenha = document.getElementById('btnEsqueciSenha');
+const modalRecuperarSenha = document.getElementById('modalRecuperarSenha');
+const btnFecharRecuperar = document.getElementById('btnFecharRecuperar');
+const btnEnviarCodigo = document.getElementById('btnEnviarCodigo');
+const btnConfirmarNovaSenha = document.getElementById('btnConfirmarNovaSenha');
+const etapaSolicitarCodigo = document.getElementById('etapaSolicitarCodigo');
+const etapaRedefinirSenha = document.getElementById('etapaRedefinirSenha');
+const recuperarMsg = document.getElementById('recuperarMsg');
+
+if (btnEsqueciSenha && modalRecuperarSenha) {
+  btnEsqueciSenha.addEventListener('click', () => {
+    etapaSolicitarCodigo.style.display = 'block';
+    etapaRedefinirSenha.style.display = 'none';
+    recuperarMsg.textContent = '';
+    modalRecuperarSenha.style.display = 'flex';
+  });
+}
+
+if (btnFecharRecuperar) {
+  btnFecharRecuperar.addEventListener('click', () => {
+    modalRecuperarSenha.style.display = 'none';
+  });
+}
+
+if (btnEnviarCodigo) {
+  btnEnviarCodigo.addEventListener('click', async () => {
+    const email = document.getElementById('recuperarEmail').value.trim();
+    if (!email) {
+      recuperarMsg.style.color = '#f87171';
+      recuperarMsg.textContent = 'Informe seu e-mail.';
+      return;
+    }
+    try {
+      const res = await loginService.esqueciSenha(email);
+      recuperarMsg.style.color = '#34d399';
+      recuperarMsg.textContent = res.mensagem;
+      etapaSolicitarCodigo.style.display = 'none';
+      etapaRedefinirSenha.style.display = 'block';
+    } catch (err) {
+      recuperarMsg.style.color = '#f87171';
+      recuperarMsg.textContent = err.message;
+    }
+  });
+}
+
+if (btnConfirmarNovaSenha) {
+  btnConfirmarNovaSenha.addEventListener('click', async () => {
+    const email = document.getElementById('recuperarEmail').value.trim();
+    const codigo = document.getElementById('recuperarCodigo').value.trim();
+    const novaSenha = document.getElementById('recuperarNovaSenha').value.trim();
+    if (!codigo || !novaSenha) {
+      recuperarMsg.style.color = '#f87171';
+      recuperarMsg.textContent = 'Preencha o código e a nova senha.';
+      return;
+    }
+    try {
+      const res = await loginService.redefinirSenha(email, codigo, novaSenha);
+      recuperarMsg.style.color = '#34d399';
+      recuperarMsg.textContent = res.mensagem;
+      setTimeout(() => { modalRecuperarSenha.style.display = 'none'; }, 1500);
+    } catch (err) {
+      recuperarMsg.style.color = '#f87171';
+      recuperarMsg.textContent = err.message;
+    }
+  });
+}
