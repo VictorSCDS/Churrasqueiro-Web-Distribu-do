@@ -19,9 +19,11 @@ import java.util.stream.Collectors;
 public class FuncionarioService {
 
     private final FuncionarioRepository repository;
+    private final PasswordHashService passwordHashService;
 
-    public FuncionarioService(FuncionarioRepository repository) {
+    public FuncionarioService(FuncionarioRepository repository, PasswordHashService passwordHashService) {
         this.repository = repository;
+        this.passwordHashService = passwordHashService;
     }
 
     @Cacheable(value = "funcionarios", key = "'todos'")
@@ -50,7 +52,7 @@ public class FuncionarioService {
         Funcionario funcionario = Funcionario.builder()
                 .nome(dto.getNome())
                 .email(dto.getEmail())
-                .senha(dto.getSenha())
+                .senha(passwordHashService.hashPassword(dto.getSenha()))
                 .cargo(dto.getCargo())
                 .ativo(true)
                 .build();
@@ -76,7 +78,7 @@ public class FuncionarioService {
         funcionario.setEmail(dto.getEmail());
         funcionario.setCargo(dto.getCargo());
         if (dto.getSenha() != null && !dto.getSenha().isBlank()) {
-            funcionario.setSenha(dto.getSenha());
+            funcionario.setSenha(passwordHashService.hashPassword(dto.getSenha()));
         }
 
         Funcionario atualizado = repository.save(funcionario);
@@ -100,7 +102,7 @@ public class FuncionarioService {
         Funcionario funcionario = repository.findByEmail(dto.getEmail())
                 .orElseThrow(() -> new RuntimeException("Credenciais inválidas: e-mail não encontrado."));
 
-        if (!funcionario.getSenha().equals(dto.getSenha())) {
+        if (!passwordHashService.isPasswordCorrect(dto.getSenha(), funcionario.getSenha())) {
             throw new RuntimeException("Credenciais inválidas: senha incorreta.");
         }
 
