@@ -289,15 +289,20 @@
         <div class="sacola-mesa-box" id="boxDeliveryCliente">
           <label for="inputNomeCliente">
             <i class="fa-solid fa-user"></i>
-            <span>Nome e Telefone:</span>
+            <span>Nome:</span>
           </label>
-          <input type="text" id="inputNomeCliente" placeholder="Ex: João Silva - (81) 99999-9999" style="margin-bottom: 8px;" />
+          <input type="text" id="inputNomeCliente" placeholder="Ex: João Silva" style="width: 100%; margin-bottom: 8px;" />
+          <label for="inputTelefoneCliente">
+            <i class="fa-solid fa-phone"></i>
+            <span>Telefone / WhatsApp:</span>
+          </label>
+          <input type="tel" id="inputTelefoneCliente" placeholder="Ex: (81) 99999-9999" style="width: 100%; margin-bottom: 8px;" />
           <div id="campoEnderecoWrapper">
             <label for="inputEnderecoDelivery">
               <i class="fa-solid fa-location-dot"></i>
               <span>Endereço de Entrega:</span>
             </label>
-            <input type="text" id="inputEnderecoDelivery" placeholder="Ex: Rua das Flores, 120 - Centro" />
+            <input type="text" id="inputEnderecoDelivery" placeholder="Ex: Rua das Flores, 120 - Centro" style="width: 100%;" />
           </div>
         </div>
 
@@ -307,6 +312,29 @@
             <span>Observações para a Cozinha:</span>
           </label>
           <input type="text" id="inputObsCliente" placeholder="Ex: Ponto da carne, sem cebola..." />
+        </div>
+
+        <div class="sacola-obs-box">
+          <label for="selectFormaPagamento">
+            <i class="fa-solid fa-credit-card"></i>
+            <span>Forma de Pagamento:</span>
+          </label>
+          <select id="selectFormaPagamento" style="width: 100%; background: #0f0f12; border: 1px solid #27272a; color: #f4f4f5; border-radius: 10px; padding: 11px 14px; font-size: 0.9rem;">
+            <option value="PIX">PIX (Chave Pix)</option>
+            <option value="CREDITO">Cartão de Crédito</option>
+            <option value="DEBITO">Cartão de Débito</option>
+            <option value="ESPECIE">Dinheiro (Espécie)</option>
+          </select>
+
+          <div id="boxInfoPix" style="margin-top: 10px; padding: 12px; border-radius: 10px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.85rem; color: #e4e4e7;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
+              <span><strong style="color: #34d399;">Chave PIX:</strong> <code id="chavePixTexto" style="color: #fff;">churrasqueiro@pix.com.br</code></span>
+              <button type="button" id="btnCopiarPix" style="background: #10b981; color: #052e16; border: none; border-radius: 6px; padding: 4px 10px; font-weight: 700; cursor: pointer; font-size: 0.75rem;">
+                Copiar
+              </button>
+            </div>
+            <div><strong style="color: #34d399;">Valor a pagar:</strong> <span id="valorPixDisplay">R$ 0,00</span></div>
+          </div>
         </div>
 
         <div class="sacola-total-linha">

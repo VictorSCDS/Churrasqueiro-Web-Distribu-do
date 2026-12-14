@@ -26,6 +26,12 @@ public class Pedido {
     @Column(nullable = false)
     private BigDecimal total;
 
+    @Enumerated(EnumType.STRING)
+    private FormaPagamento formaPagamento;
+
+    @Enumerated(EnumType.STRING)
+    private StatusPagamento statusPagamento;
+
     @Column(nullable = false)
     private LocalDateTime dataCriacao;
 
@@ -34,6 +40,8 @@ public class Pedido {
 
     public Pedido() {
         this.status = StatusPedido.RECEBIDO;
+        this.formaPagamento = FormaPagamento.ESPECIE;
+        this.statusPagamento = StatusPagamento.PENDENTE;
         this.dataCriacao = LocalDateTime.now();
     }
 
@@ -80,6 +88,22 @@ public class Pedido {
 
     public void setTotal(BigDecimal total) {
         this.total = total;
+    }
+
+    public FormaPagamento getFormaPagamento() {
+        return formaPagamento;
+    }
+
+    public void setFormaPagamento(FormaPagamento formaPagamento) {
+        this.formaPagamento = formaPagamento;
+    }
+
+    public StatusPagamento getStatusPagamento() {
+        return statusPagamento;
+    }
+
+    public void setStatusPagamento(StatusPagamento statusPagamento) {
+        this.statusPagamento = statusPagamento;
     }
 
     public LocalDateTime getDataCriacao() {

@@ -53,6 +53,23 @@ const pedidosCozinhaService = {
     return index > -1 ? pedidos[index] : null;
   },
 
+  async confirmarPagamento(pedidoId) {
+    const pedidos = this.obterPedidosCache();
+    const index = pedidos.findIndex(p => p.id === Number(pedidoId));
+    if (index > -1) {
+      pedidos[index].statusPagamento = 'PAGO';
+      this.salvarPedidos(pedidos);
+    }
+
+    try {
+      await fetch(`${PEDIDOS_API_URL}/${pedidoId}/pagamento`, {
+        method: 'PATCH'
+      });
+    } catch (_) {}
+
+    return index > -1 ? pedidos[index] : null;
+  },
+
   async deletarPedido(pedidoId) {
     const pedidos = this.obterPedidosCache().filter(p => p.id !== Number(pedidoId));
     this.salvarPedidos(pedidos);
