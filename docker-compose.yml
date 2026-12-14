@@ -451,7 +451,7 @@ services:
     restart: unless-stopped
 
   prometheus:
-    profiles: ["pc1"]
+    profiles: [ "pc1", "pc2", "pc3" ]
     image: docker.io/prom/prometheus:latest
     container_name: prometheus-churrasqueiro
     ports:
@@ -459,16 +459,12 @@ services:
     volumes:
       - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
-    depends_on:
-      - gestao-service
-      - cardapio-service
-      - pedidos-service
     networks:
       - churrasqueiro-net
     restart: unless-stopped
 
   grafana:
-    profiles: ["pc1"]
+    profiles: [ "pc1", "pc2", "pc3" ]
     image: docker.io/grafana/grafana:latest
     container_name: grafana-churrasqueiro
     ports:
