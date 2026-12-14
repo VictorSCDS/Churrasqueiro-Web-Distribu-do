@@ -48,6 +48,7 @@ services:
     image: docker.io/library/postgres:16-alpine
     container_name: postgres-pedidos-churrasqueiro
     restart: unless-stopped
+    command: ["postgres", "-c", "wal_level=replica", "-c", "max_wal_senders=10"]
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -64,6 +65,40 @@ services:
       start_period: 10s
     networks:
       - churrasqueiro-net
+
+  postgres-pedidos-replica-2:
+    profiles: ["pc2"]
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PRIMARY_HOST: "${PC1_IP:-}"
+      REPLICATION_PASSWORD: "${POSTGRES_REPLICATION_PASSWORD:-}"
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5434:5432"
+    networks:
+      - churrasqueiro-net
+    entrypoint: ["/bin/sh", "/usr/local/bin/iniciar-replica.sh"]
+    volumes:
+      - postgres_pedidos_replica_2_data:/var/lib/postgresql/data
+      - ./infra/postgres/iniciar-replica.sh:/usr/local/bin/iniciar-replica.sh:ro
+
+  postgres-pedidos-replica-3:
+    profiles: ["pc3"]
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PRIMARY_HOST: "${PC1_IP:-}"
+      REPLICATION_PASSWORD: "${POSTGRES_REPLICATION_PASSWORD:-}"
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5434:5432"
+    networks:
+      - churrasqueiro-net
+    entrypoint: ["/bin/sh", "/usr/local/bin/iniciar-replica.sh"]
+    volumes:
+      - postgres_pedidos_replica_3_data:/var/lib/postgresql/data
+      - ./infra/postgres/iniciar-replica.sh:/usr/local/bin/iniciar-replica.sh:ro
 
   kafka:
     profiles: ["pc1"]
@@ -482,13 +517,94 @@ services:
     networks:
       - churrasqueiro-net
     restart: unless-stopped
+  
+  etcd-local:
+    profiles: ["ha-local"]
+    image: quay.io/coreos/etcd:v3.6.0
+    command:
+      - /usr/local/bin/etcd
+      - --name=etcd-local
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd-local:2379
+    volumes:
+      - etcd_local_data:/etcd-data
+    networks:
+      - churrasqueiro-net
+
+  patroni-pedidos-1:
+    profiles: ["ha-local"]
+    build:
+      context: ./infra/postgres/patroni
+    user: postgres
+    environment:
+      PATRONI_SUPERUSER_PASSWORD: "${PATRONI_LOCAL_SUPERUSER_PASSWORD:-}"
+      PATRONI_REPLICATION_PASSWORD: "${POSTGRES_REPLICATION_PASSWORD:-}"
+    depends_on:
+      - etcd-local
+    volumes:
+      - patroni_pedidos_1_data:/var/lib/postgresql/data
+      - ./infra/postgres/patroni/pedidos-1.yml:/etc/patroni.yml:ro
+    networks:
+      - churrasqueiro-net
+
+  patroni-pedidos-2:
+    profiles: ["ha-local"]
+    build:
+      context: ./infra/postgres/patroni
+    user: postgres
+    environment:
+      PATRONI_SUPERUSER_PASSWORD: "${PATRONI_LOCAL_SUPERUSER_PASSWORD:-}"
+      PATRONI_REPLICATION_PASSWORD: "${POSTGRES_REPLICATION_PASSWORD:-}"
+    depends_on:
+      - etcd-local
+    volumes:
+      - patroni_pedidos_2_data:/var/lib/postgresql/data
+      - ./infra/postgres/patroni/pedidos-2.yml:/etc/patroni.yml:ro
+    networks:
+      - churrasqueiro-net
+
+  patroni-pedidos-3:
+    profiles: ["ha-local"]
+    build:
+      context: ./infra/postgres/patroni
+    user: postgres
+    environment:
+      PATRONI_SUPERUSER_PASSWORD: "${PATRONI_LOCAL_SUPERUSER_PASSWORD:-}"
+      PATRONI_REPLICATION_PASSWORD: "${POSTGRES_REPLICATION_PASSWORD:-}"
+    depends_on:
+      - etcd-local
+    volumes:
+      - patroni_pedidos_3_data:/var/lib/postgresql/data
+      - ./infra/postgres/patroni/pedidos-3.yml:/etc/patroni.yml:ro
+    networks:
+      - churrasqueiro-net
+
+  pedidos-service-ha-local:
+    profiles: ["ha-local"]
+    build:
+      context: ./backend/pedidos-service
+    ports:
+      - "127.0.0.1:18083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://patroni-pedidos-1:5432,patroni-pedidos-2:5432,patroni-pedidos-3:5432/pedidos_db?targetServerType=primary&connectTimeout=3&hostRecheckSeconds=2"
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: "${PATRONI_LOCAL_SUPERUSER_PASSWORD:-}"
+    networks:
+      - churrasqueiro-net
 
 volumes:
   postgres_gestao_data:
   postgres_cardapio_data:
   postgres_pedidos_data:
+  postgres_pedidos_replica_2_data:
+  postgres_pedidos_replica_3_data:
   prometheus_data:
   grafana_data:
+  etcd_local_data:
+  patroni_pedidos_1_data:
+  patroni_pedidos_2_data:
+  patroni_pedidos_3_data:  
 
 networks:
   churrasqueiro-net:
