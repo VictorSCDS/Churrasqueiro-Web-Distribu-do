@@ -46,19 +46,48 @@
       </div>
 
       <button type="submit" id="btnSubmit" class="botao-enviar">ENTRAR</button>
-
       <div style="margin-top: 10px; text-align: right;">
-        <button type="button" id="btnEsqueciSenha" style="background: none; border: none; color: #f87171; 
-                cursor: pointer; font-size: 0.85rem;">Esqueceu a senha?</button>
+        <button type="button" id="btnEsqueciSenha" style="background: none; border: none; color: #f87171; cursor: pointer; font-size: 0.85rem;">
+          Esqueceu a senha?
+        </button>
       </div>
 
-
-        <div style="margin-top: 14px; border-top: 1px solid #27272a; padding-top: 14px;">
-          <a href="../cardapio/cardapio.html" class="esqueceu-senha-link" style="color: #ffffff; display: inline-flex; align-items: center; gap: 6px;">
-            <i class="fa-solid fa-arrow-left"></i> Voltar ao Cardápio (Cliente)
-          </a>
-        </div>
+      <div style="margin-top: 14px; border-top: 1px solid #27272a; padding-top: 14px;">
+        <a href="../cardapio/cardapio.html" class="esqueceu-senha-link" style="color: #ffffff; display: inline-flex; align-items: center; gap: 6px;">
+          <i class="fa-solid fa-arrow-left"></i> Voltar ao Cardápio (Cliente)
+        </a>
+      </div>
     </form>
+  </div>
+</div>
+
+<div id="modalRecuperarSenha" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); align-items: center; justify-content: center; z-index: 1000; padding: 20px;">
+  <div style="background: #18181b; border: 1px solid #27272a; border-radius: 12px; width: 100%; max-width: 420px; padding: 28px; position: relative; color: #f4f4f5;">
+    <button type="button" id="btnFecharRecuperar" aria-label="Fechar" style="position: absolute; top: 14px; right: 16px; background: none; border: none; color: #a1a1aa; font-size: 1.2rem; cursor: pointer;">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+    <h3 style="font-family: var(--font-heading); font-size: 1.5rem; margin-bottom: 6px; letter-spacing: 1px;">RECUPERAR SENHA</h3>
+    <p id="recuperarMsg" style="font-size: 0.9rem; margin-bottom: 16px; min-height: 20px;"></p>
+
+    <div id="etapaSolicitarCodigo" style="display: block;">
+      <div class="input-group" style="margin-bottom: 16px;">
+        <label for="recuperarEmail">E-mail cadastrado</label>
+        <input type="email" id="recuperarEmail" placeholder="Digite seu e-mail">
+      </div>
+      <button type="button" id="btnEnviarCodigo" class="botao-enviar" style="margin-top: 0;">ENVIAR CÓDIGO</button>
+    </div>
+
+    <div id="etapaRedefinirSenha" style="display: none;">
+      <div class="input-group" style="margin-bottom: 14px;">
+        <label for="recuperarCodigo">Código de 6 dígitos</label>
+        <input type="text" id="recuperarCodigo" placeholder="Ex: 482910" maxlength="6">
+      </div>
+      <div class="input-group" style="margin-bottom: 16px;">
+        <label for="recuperarNovaSenha">Nova senha (mín. 6 caracteres)</label>
+        <input type="password" id="recuperarNovaSenha" placeholder="Digite a nova senha">
+      </div>
+      <button type="button" id="btnConfirmarNovaSenha" class="botao-enviar" style="margin-top: 0;">REDEFINIR SENHA</button>
+    </div>
   </div>
 </div>
 

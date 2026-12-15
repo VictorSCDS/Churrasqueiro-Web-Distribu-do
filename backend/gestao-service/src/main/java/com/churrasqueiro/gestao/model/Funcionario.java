@@ -38,6 +38,9 @@ public class Funcionario {
     @Column(name = "criado_em")
     private LocalDateTime criadoEm;
 
+    @Column(name = "codigo_recuperacao")
+    private String codigoRecuperacao;
+
     @PrePersist
     public void prePersist() {
         if (criadoEm == null) {
