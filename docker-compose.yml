@@ -536,6 +536,19 @@ services:
       - churrasqueiro-net
     restart: unless-stopped
 
+  uptime-kuma:
+    profiles: ["pc1", "pc2", "pc3"]
+    image: docker.io/louislam/uptime-kuma:1
+    container_name: uptime-kuma-churrasqueiro
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    volumes:
+      - uptime_kuma_data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - churrasqueiro-net
+
   etcd-local:
     profiles: ["ha-local"]
     image: quay.io/coreos/etcd:v3.6.0
@@ -619,6 +632,7 @@ volumes:
   postgres_pedidos_replica_3_data:
   prometheus_data:
   grafana_data:
+  uptime_kuma_data:
   etcd_local_data:
   patroni_pedidos_1_data:
   patroni_pedidos_2_data:
