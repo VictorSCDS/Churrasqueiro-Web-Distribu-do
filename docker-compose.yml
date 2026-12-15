@@ -289,6 +289,16 @@ services:
       context: ./frontend
     container_name: frontend-churrasqueiro
     ports:
+      - "8090:80"
+    networks:
+      - churrasqueiro-net
+    restart: unless-stopped
+
+  api-gateway:
+    profiles: ["pc1", "pc2", "pc3"]
+    image: docker.io/library/nginx:alpine
+    container_name: api-gateway-churrasqueiro
+    ports:
       - "8080:80"
     environment:
       PC1_IP: ${PC1_IP}
@@ -296,6 +306,8 @@ services:
       PC3_IP: ${PC3_IP}
     volumes:
       - ./nginx.conf:/etc/nginx/templates/default.conf.template:ro
+    depends_on:
+      - frontend
     networks:
       - churrasqueiro-net
     restart: unless-stopped
