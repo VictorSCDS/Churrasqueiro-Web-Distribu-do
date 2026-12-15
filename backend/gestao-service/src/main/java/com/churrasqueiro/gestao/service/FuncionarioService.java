@@ -1,9 +1,7 @@
 package com.churrasqueiro.gestao.service;
 
-import com.churrasqueiro.gestao.dto.FuncionarioRequestDTO;
-import com.churrasqueiro.gestao.dto.FuncionarioResponseDTO;
-import com.churrasqueiro.gestao.dto.LoginRequestDTO;
-import com.churrasqueiro.gestao.dto.LoginResponseDTO;
+import com.churrasqueiro.gestao.client.SecurityClient;
+import com.churrasqueiro.gestao.dto.*;
 import com.churrasqueiro.gestao.model.Funcionario;
 import com.churrasqueiro.gestao.repository.FuncionarioRepository;
 import org.springframework.cache.annotation.CacheEvict;
@@ -20,10 +18,16 @@ public class FuncionarioService {
 
     private final FuncionarioRepository repository;
     private final PasswordHashService passwordHashService;
+    private final SecurityClient securityClient;
 
-    public FuncionarioService(FuncionarioRepository repository, PasswordHashService passwordHashService) {
+    public FuncionarioService(
+            FuncionarioRepository repository,
+            PasswordHashService passwordHashService,
+            SecurityClient securityClient
+    ) {
         this.repository = repository;
         this.passwordHashService = passwordHashService;
+        this.securityClient = securityClient;
     }
 
     @Cacheable(value = "funcionarios", key = "'todos'")
@@ -110,11 +114,22 @@ public class FuncionarioService {
             throw new RuntimeException("Este funcionário está inativo no sistema.");
         }
 
+        TokenResponseDTO tokenResponse = securityClient.gerarToken(
+                new TokenRequestDTO(
+                        funcionario.getId(),
+                        funcionario.getNome(),
+                        funcionario.getEmail(),
+                        funcionario.getCargo().name()
+                )
+        );
+
         return LoginResponseDTO.builder()
                 .id(funcionario.getId())
                 .nome(funcionario.getNome())
                 .email(funcionario.getEmail())
                 .cargo(funcionario.getCargo())
+                .token(tokenResponse.token())
+                .tipo(tokenResponse.tipo())
                 .mensagem("Login realizado com sucesso!")
                 .build();
     }
