@@ -4,6 +4,7 @@ services:
     image: docker.io/library/postgres:16-alpine
     container_name: postgres-gestao-churrasqueiro
     restart: unless-stopped
+    command: ["postgres", "-c", "wal_level=replica", "-c", "max_wal_senders=10"]
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -26,6 +27,7 @@ services:
     image: docker.io/library/postgres:16-alpine
     container_name: postgres-cardapio-churrasqueiro
     restart: unless-stopped
+    command: ["postgres", "-c", "wal_level=replica", "-c", "max_wal_senders=10"]
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -66,16 +68,74 @@ services:
     networks:
       - churrasqueiro-net
 
-  postgres-pedidos-replica-2:
+  postgres-gestao-replica-2:
     profiles: ["pc2"]
     image: docker.io/library/postgres:16-alpine
+    container_name: postgres-gestao-replica-2
     restart: unless-stopped
     environment:
       PRIMARY_HOST: "${PC1_IP:-}"
+      PRIMARY_PORT: "5432"
+      REPLICATION_PASSWORD: "${POSTGRES_REPLICATION_PASSWORD:-}"
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d gestao_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - churrasqueiro-net
+    entrypoint: ["/bin/sh", "/usr/local/bin/iniciar-replica.sh"]
+    volumes:
+      - postgres_gestao_replica_2_data:/var/lib/postgresql/data
+      - ./infra/postgres/iniciar-replica.sh:/usr/local/bin/iniciar-replica.sh:ro
+
+  postgres-cardapio-replica-2:
+    profiles: ["pc2"]
+    image: docker.io/library/postgres:16-alpine
+    container_name: postgres-cardapio-replica-2
+    restart: unless-stopped
+    environment:
+      PRIMARY_HOST: "${PC1_IP:-}"
+      PRIMARY_PORT: "5433"
+      REPLICATION_PASSWORD: "${POSTGRES_REPLICATION_PASSWORD:-}"
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d cardapio_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - churrasqueiro-net
+    entrypoint: ["/bin/sh", "/usr/local/bin/iniciar-replica.sh"]
+    volumes:
+      - postgres_cardapio_replica_2_data:/var/lib/postgresql/data
+      - ./infra/postgres/iniciar-replica.sh:/usr/local/bin/iniciar-replica.sh:ro
+
+  postgres-pedidos-replica-2:
+    profiles: ["pc2"]
+    image: docker.io/library/postgres:16-alpine
+    container_name: postgres-pedidos-replica-2
+    restart: unless-stopped
+    environment:
+      PRIMARY_HOST: "${PC1_IP:-}"
+      PRIMARY_PORT: "5434"
       REPLICATION_PASSWORD: "${POSTGRES_REPLICATION_PASSWORD:-}"
       PGDATA: /var/lib/postgresql/data/pgdata
     ports:
       - "5434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pedidos_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     networks:
       - churrasqueiro-net
     entrypoint: ["/bin/sh", "/usr/local/bin/iniciar-replica.sh"]
@@ -83,16 +143,74 @@ services:
       - postgres_pedidos_replica_2_data:/var/lib/postgresql/data
       - ./infra/postgres/iniciar-replica.sh:/usr/local/bin/iniciar-replica.sh:ro
 
-  postgres-pedidos-replica-3:
+  postgres-gestao-replica-3:
     profiles: ["pc3"]
     image: docker.io/library/postgres:16-alpine
+    container_name: postgres-gestao-replica-3
     restart: unless-stopped
     environment:
       PRIMARY_HOST: "${PC1_IP:-}"
+      PRIMARY_PORT: "5432"
+      REPLICATION_PASSWORD: "${POSTGRES_REPLICATION_PASSWORD:-}"
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d gestao_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - churrasqueiro-net
+    entrypoint: ["/bin/sh", "/usr/local/bin/iniciar-replica.sh"]
+    volumes:
+      - postgres_gestao_replica_3_data:/var/lib/postgresql/data
+      - ./infra/postgres/iniciar-replica.sh:/usr/local/bin/iniciar-replica.sh:ro
+
+  postgres-cardapio-replica-3:
+    profiles: ["pc3"]
+    image: docker.io/library/postgres:16-alpine
+    container_name: postgres-cardapio-replica-3
+    restart: unless-stopped
+    environment:
+      PRIMARY_HOST: "${PC1_IP:-}"
+      PRIMARY_PORT: "5433"
+      REPLICATION_PASSWORD: "${POSTGRES_REPLICATION_PASSWORD:-}"
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d cardapio_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - churrasqueiro-net
+    entrypoint: ["/bin/sh", "/usr/local/bin/iniciar-replica.sh"]
+    volumes:
+      - postgres_cardapio_replica_3_data:/var/lib/postgresql/data
+      - ./infra/postgres/iniciar-replica.sh:/usr/local/bin/iniciar-replica.sh:ro
+
+  postgres-pedidos-replica-3:
+    profiles: ["pc3"]
+    image: docker.io/library/postgres:16-alpine
+    container_name: postgres-pedidos-replica-3
+    restart: unless-stopped
+    environment:
+      PRIMARY_HOST: "${PC1_IP:-}"
+      PRIMARY_PORT: "5434"
       REPLICATION_PASSWORD: "${POSTGRES_REPLICATION_PASSWORD:-}"
       PGDATA: /var/lib/postgresql/data/pgdata
     ports:
       - "5434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pedidos_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
     networks:
       - churrasqueiro-net
     entrypoint: ["/bin/sh", "/usr/local/bin/iniciar-replica.sh"]
@@ -243,6 +361,8 @@ services:
         condition: service_healthy
       redis-master:
         condition: service_healthy
+      seguranca-service:
+        condition: service_started
     networks:
       - churrasqueiro-net
     restart: unless-stopped
@@ -306,6 +426,7 @@ services:
       PC3_IP: ${PC3_IP}
     volumes:
       - ./nginx.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./frontend:/usr/share/nginx/html:ro
     depends_on:
       - frontend
     networks:
@@ -372,17 +493,21 @@ services:
     ports:
       - "8082:8082"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5433/cardapio_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5433,postgres-cardapio-replica-2:5432/cardapio_db?targetServerType=any&connectTimeout=3&hostRecheckSeconds=2
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
       SPRING_DATA_REDIS_SENTINEL_NODES: ${PC1_IP}:26379,${PC2_IP}:26379,${PC3_IP}:26379
       SERVER_PORT: 8082
     depends_on:
+      postgres-cardapio-replica-2:
+        condition: service_healthy
       redis-replica-2:
         condition: service_healthy
     networks:
-      - churrasqueiro-net
+      churrasqueiro-net:
+        aliases:
+          - cardapio-service
     restart: unless-stopped
 
   gestao-service-2:
@@ -393,20 +518,26 @@ services:
     ports:
       - "8081:8081"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5432/gestao_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5432,postgres-gestao-replica-2:5432/gestao_db?targetServerType=any&connectTimeout=3&hostRecheckSeconds=2
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
       SPRING_DATA_REDIS_SENTINEL_NODES: ${PC1_IP}:26379,${PC2_IP}:26379,${PC3_IP}:26379
       SERVER_PORT: 8081
-      SEGURANCA_SERVICE_URL: http://${PC2_IP}:8084
+      SEGURANCA_SERVICE_URL: http://seguranca-service-2:8084
       JWT_SECRET: ${JWT_SECRET:-churrasqueiro-super-secret-key-2026-min-32-chars}
       INTERNAL_SECRET: ${INTERNAL_SECRET:-churrasqueiro-internal-secret-2026}
     depends_on:
+      postgres-gestao-replica-2:
+        condition: service_healthy
       redis-replica-2:
         condition: service_healthy
+      seguranca-service-2:
+        condition: service_started
     networks:
-      - churrasqueiro-net
+      churrasqueiro-net:
+        aliases:
+          - gestao-service
     restart: unless-stopped
 
   pedidos-service-2:
@@ -417,13 +548,18 @@ services:
     ports:
       - "8083:8083"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5434/pedidos_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5434,postgres-pedidos-replica-2:5432/pedidos_db?targetServerType=any&connectTimeout=3&hostRecheckSeconds=2
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
       SERVER_PORT: 8083
+    depends_on:
+      postgres-pedidos-replica-2:
+        condition: service_healthy
     networks:
-      - churrasqueiro-net
+      churrasqueiro-net:
+        aliases:
+          - pedidos-service
     restart: unless-stopped
 
   seguranca-service-2:
@@ -439,7 +575,9 @@ services:
       JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-480}
       INTERNAL_SECRET: ${INTERNAL_SECRET:-churrasqueiro-internal-secret-2026}
     networks:
-      - churrasqueiro-net
+      churrasqueiro-net:
+        aliases:
+          - seguranca-service
     restart: unless-stopped
 
   redis-replica-3:
@@ -502,17 +640,21 @@ services:
     ports:
       - "8082:8082"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5433/cardapio_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5433,postgres-cardapio-replica-3:5432/cardapio_db?targetServerType=any&connectTimeout=3&hostRecheckSeconds=2
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
       SPRING_DATA_REDIS_SENTINEL_NODES: ${PC1_IP}:26379,${PC2_IP}:26379,${PC3_IP}:26379
       SERVER_PORT: 8082
     depends_on:
+      postgres-cardapio-replica-3:
+        condition: service_healthy
       redis-replica-3:
         condition: service_healthy
     networks:
-      - churrasqueiro-net
+      churrasqueiro-net:
+        aliases:
+          - cardapio-service
     restart: unless-stopped
 
   gestao-service-3:
@@ -523,20 +665,26 @@ services:
     ports:
       - "8081:8081"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5432/gestao_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5432,postgres-gestao-replica-3:5432/gestao_db?targetServerType=any&connectTimeout=3&hostRecheckSeconds=2
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
       SPRING_DATA_REDIS_SENTINEL_NODES: ${PC1_IP}:26379,${PC2_IP}:26379,${PC3_IP}:26379
       SERVER_PORT: 8081
-      SEGURANCA_SERVICE_URL: http://${PC3_IP}:8084
+      SEGURANCA_SERVICE_URL: http://seguranca-service-3:8084
       JWT_SECRET: ${JWT_SECRET:-churrasqueiro-super-secret-key-2026-min-32-chars}
       INTERNAL_SECRET: ${INTERNAL_SECRET:-churrasqueiro-internal-secret-2026}
     depends_on:
+      postgres-gestao-replica-3:
+        condition: service_healthy
       redis-replica-3:
         condition: service_healthy
+      seguranca-service-3:
+        condition: service_started
     networks:
-      - churrasqueiro-net
+      churrasqueiro-net:
+        aliases:
+          - gestao-service
     restart: unless-stopped
 
   pedidos-service-3:
@@ -547,13 +695,18 @@ services:
     ports:
       - "8083:8083"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5434/pedidos_db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${PC1_IP}:5434,postgres-pedidos-replica-3:5432/pedidos_db?targetServerType=any&connectTimeout=3&hostRecheckSeconds=2
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
       SERVER_PORT: 8083
+    depends_on:
+      postgres-pedidos-replica-3:
+        condition: service_healthy
     networks:
-      - churrasqueiro-net
+      churrasqueiro-net:
+        aliases:
+          - pedidos-service
     restart: unless-stopped
 
   seguranca-service-3:
@@ -569,7 +722,9 @@ services:
       JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-480}
       INTERNAL_SECRET: ${INTERNAL_SECRET:-churrasqueiro-internal-secret-2026}
     networks:
-      - churrasqueiro-net
+      churrasqueiro-net:
+        aliases:
+          - seguranca-service
     restart: unless-stopped
 
   prometheus:
@@ -697,7 +852,11 @@ volumes:
   postgres_gestao_data:
   postgres_cardapio_data:
   postgres_pedidos_data:
+  postgres_gestao_replica_2_data:
+  postgres_cardapio_replica_2_data:
   postgres_pedidos_replica_2_data:
+  postgres_gestao_replica_3_data:
+  postgres_cardapio_replica_3_data:
   postgres_pedidos_replica_3_data:
   prometheus_data:
   grafana_data:
