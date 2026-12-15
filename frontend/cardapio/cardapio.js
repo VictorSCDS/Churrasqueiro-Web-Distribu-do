@@ -46,6 +46,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const inputMesaCliente = document.getElementById('inputMesaCliente');
   const inputNomeClienteMesa = document.getElementById('inputNomeClienteMesa');
   const inputObsCliente = document.getElementById('inputObsCliente');
+  const selectFormaPagamento = document.getElementById('selectFormaPagamento');
+  const boxInfoPix = document.getElementById('boxInfoPix');
+  const valorPixDisplay = document.getElementById('valorPixDisplay');
+  const btnCopiarPix = document.getElementById('btnCopiarPix');
+  const chavePixTexto = document.getElementById('chavePixTexto');
   const btnFinalizarPedido = document.getElementById('btnFinalizarPedido');
 
   const modalSucessoPedidoBackdrop = document.getElementById('modalSucessoPedidoBackdrop');
@@ -280,8 +285,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const ocupada = pedidosAtivos.some(p => (p.mesa || '').toLowerCase().includes(nomeMesa.toLowerCase()));
       const opt = document.createElement('option');
       opt.value = nomeMesa;
-      opt.textContent = ocupada ? `${nomeMesa} (Ocupada)` : `${nomeMesa} (Livre)`;
-      opt.disabled = ocupada;
+      opt.textContent = ocupada ? `${nomeMesa} (Ocupada - Adicionar pedido)` : `${nomeMesa} (Livre)`;
       if (!ocupada && !primeiraLivre) primeiraLivre = nomeMesa;
       inputMesaCliente.appendChild(opt);
     });
@@ -313,9 +317,11 @@ document.addEventListener('DOMContentLoaded', () => {
       } else if (dadosAtendimento && dadosAtendimento.tipo) {
         selectTipoAtendimento.value = dadosAtendimento.tipo;
         if (inputNomeCliente && dadosAtendimento.nome) {
-          inputNomeCliente.value = dadosAtendimento.telefone
-            ? `${dadosAtendimento.nome} - ${dadosAtendimento.telefone}`
-            : dadosAtendimento.nome;
+          inputNomeCliente.value = dadosAtendimento.nome;
+        }
+        const inputTelefoneCliente = document.getElementById('inputTelefoneCliente');
+        if (inputTelefoneCliente && dadosAtendimento.telefone) {
+          inputTelefoneCliente.value = dadosAtendimento.telefone;
         }
         if (inputEnderecoDelivery && dadosAtendimento.endereco) {
           inputEnderecoDelivery.value = dadosAtendimento.endereco;
@@ -325,6 +331,36 @@ document.addEventListener('DOMContentLoaded', () => {
 
     atualizarCamposAtendimento();
     selectTipoAtendimento.addEventListener('change', atualizarCamposAtendimento);
+  }
+
+  function atualizarBoxPix() {
+    const sacola = obterSacola();
+    const total = sacola.reduce((acc, cur) => acc + (cur.preco * cur.quantidade), 0);
+    if (valorPixDisplay) {
+      valorPixDisplay.textContent = formatarPreco(total);
+    }
+    if (boxInfoPix && selectFormaPagamento) {
+      boxInfoPix.style.display = selectFormaPagamento.value === 'PIX' ? 'block' : 'none';
+    }
+  }
+
+  if (selectFormaPagamento) {
+    atualizarBoxPix();
+    selectFormaPagamento.addEventListener('change', atualizarBoxPix);
+  }
+
+  if (btnAbrirSacola) {
+    btnAbrirSacola.addEventListener('click', atualizarBoxPix);
+  }
+
+  if (btnCopiarPix && chavePixTexto) {
+    btnCopiarPix.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(chavePixTexto.textContent.trim());
+        btnCopiarPix.textContent = 'Copiado!';
+        setTimeout(() => { btnCopiarPix.textContent = 'Copiar'; }, 1500);
+      } catch (_) {}
+    });
   }
 
   btnFinalizarPedido.addEventListener('click', async () => {
@@ -344,30 +380,36 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
+    const inputTelefoneClienteEl = document.getElementById('inputTelefoneCliente');
+    const nomeCli = (inputNomeCliente ? inputNomeCliente.value : '').trim();
+    const telCli = (inputTelefoneClienteEl ? inputTelefoneClienteEl.value : '').trim();
+    const clienteFormatado = telCli ? `${nomeCli} - ${telCli}` : nomeCli;
+
     if (tipo === 'DELIVERY') {
-      const cliente = (inputNomeCliente ? inputNomeCliente.value : '').trim();
       const endereco = (inputEnderecoDelivery ? inputEnderecoDelivery.value : '').trim();
-      if (!cliente || !endereco) {
-        alert('Por favor, informe seu nome/telefone e o endereço de entrega.');
+      if (!nomeCli || !telCli || !endereco) {
+        alert('Por favor, informe seu nome, telefone e o endereço de entrega.');
         return;
       }
-      mesa = `Delivery - ${cliente} | ${endereco}`;
+      mesa = `Delivery - ${clienteFormatado} | ${endereco}`;
     } else if (tipo === 'RETIRADA') {
-      const cliente = (inputNomeCliente ? inputNomeCliente.value : '').trim();
-      if (!cliente) {
+      if (!nomeCli || !telCli) {
         alert('Por favor, informe seu nome e telefone para retirada no balcão.');
         return;
       }
-      mesa = `Retirada - ${cliente}`;
+      mesa = `Retirada - ${clienteFormatado}`;
     }
     const observacoes = (inputObsCliente.value || '').trim();
+    const formaPagamento = selectFormaPagamento ? selectFormaPagamento.value : 'ESPECIE';
     const total = sacola.reduce((acc, cur) => acc + (cur.preco * cur.quantidade), 0);
     let numero = Math.floor(100 + Math.random() * 900);
+    let statusPagamento = (formaPagamento === 'CREDITO' || formaPagamento === 'DEBITO') ? 'PAGO' : 'PENDENTE';
 
     const payloadBackend = {
       mesa,
       observacoes,
       total,
+      formaPagamento,
       itens: sacola.map(item => ({
         nome: item.nome,
         quantidade: item.quantidade,
@@ -390,6 +432,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (criado && criado.id) {
           numero = criado.id;
         }
+        if (criado && criado.statusPagamento) {
+          statusPagamento = criado.statusPagamento;
+        }
       }
     } catch (_) { }
 
@@ -397,6 +442,8 @@ document.addEventListener('DOMContentLoaded', () => {
       id: numero,
       mesa,
       observacoes,
+      formaPagamento,
+      statusPagamento,
       itens: sacola,
       total,
       status: 'RECEBIDO',

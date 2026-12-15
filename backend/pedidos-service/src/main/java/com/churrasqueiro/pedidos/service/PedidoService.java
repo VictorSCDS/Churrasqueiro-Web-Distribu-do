@@ -4,8 +4,10 @@ import com.churrasqueiro.pedidos.dto.ItemPedidoRequestDTO;
 import com.churrasqueiro.pedidos.dto.PedidoRequestDTO;
 import com.churrasqueiro.pedidos.dto.PedidoResponseDTO;
 import com.churrasqueiro.pedidos.dto.PedidosResumoDTO;
+import com.churrasqueiro.pedidos.model.FormaPagamento;
 import com.churrasqueiro.pedidos.model.ItemPedido;
 import com.churrasqueiro.pedidos.model.Pedido;
+import com.churrasqueiro.pedidos.model.StatusPagamento;
 import com.churrasqueiro.pedidos.model.StatusPedido;
 import com.churrasqueiro.pedidos.repository.PedidoRepository;
 import org.springframework.stereotype.Service;
@@ -53,6 +55,13 @@ public class PedidoService {
         pedido.setMesa(dto.getMesa() != null && !dto.getMesa().isBlank() ? dto.getMesa().trim() : "Mesa 01");
         pedido.setObservacoes(dto.getObservacoes() != null ? dto.getObservacoes().trim() : "");
         pedido.setStatus(StatusPedido.RECEBIDO);
+        FormaPagamento forma = dto.getFormaPagamento() != null ? dto.getFormaPagamento() : FormaPagamento.ESPECIE;
+        pedido.setFormaPagamento(forma);
+        pedido.setStatusPagamento(
+                (forma == FormaPagamento.CREDITO || forma == FormaPagamento.DEBITO)
+                        ? StatusPagamento.PAGO
+                        : StatusPagamento.PENDENTE
+        );
         pedido.setDataCriacao(LocalDateTime.now());
 
         BigDecimal totalCalculado = BigDecimal.ZERO;
@@ -111,6 +120,16 @@ public class PedidoService {
         }
 
         pedido.setStatus(novoStatus);
+        Pedido atualizado = repository.save(pedido);
+        return PedidoResponseDTO.fromEntity(atualizado);
+    }
+
+    @Transactional
+    public PedidoResponseDTO confirmarPagamento(Long id) {
+        Pedido pedido = repository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Pedido não encontrado com id: " + id));
+
+        pedido.setStatusPagamento(StatusPagamento.PAGO);
         Pedido atualizado = repository.save(pedido);
         return PedidoResponseDTO.fromEntity(atualizado);
     }

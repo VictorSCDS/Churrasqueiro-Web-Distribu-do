@@ -3,7 +3,9 @@ package com.churrasqueiro.pedidos.service;
 import com.churrasqueiro.pedidos.dto.ItemPedidoRequestDTO;
 import com.churrasqueiro.pedidos.dto.PedidoRequestDTO;
 import com.churrasqueiro.pedidos.dto.PedidoResponseDTO;
+import com.churrasqueiro.pedidos.model.FormaPagamento;
 import com.churrasqueiro.pedidos.model.Pedido;
+import com.churrasqueiro.pedidos.model.StatusPagamento;
 import com.churrasqueiro.pedidos.model.StatusPedido;
 import com.churrasqueiro.pedidos.repository.PedidoRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -88,5 +90,43 @@ class PedidoServiceTest {
         assertEquals(2, resumo.getTotalPedidos());
         assertEquals(1, resumo.getPedidosEntregues());
         assertEquals(1, resumo.getPedidosEmAberto());
+    }
+
+    @Test
+    void deveDefinirStatusPagamentoConformeFormaEConfirmarPagamento() {
+        ItemPedidoRequestDTO item = new ItemPedidoRequestDTO();
+        item.setNome("Costela Burger");
+        item.setQuantidade(1);
+        item.setPreco(new BigDecimal("45.00"));
+
+        PedidoRequestDTO dtoPix = new PedidoRequestDTO();
+        dtoPix.setMesa("Mesa 01");
+        dtoPix.setFormaPagamento(FormaPagamento.PIX);
+        dtoPix.setItens(List.of(item));
+
+        PedidoRequestDTO dtoCredito = new PedidoRequestDTO();
+        dtoCredito.setMesa("Mesa 02");
+        dtoCredito.setFormaPagamento(FormaPagamento.CREDITO);
+        dtoCredito.setItens(List.of(item));
+
+        when(repository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PedidoResponseDTO salvoPix = service.criarPedido(dtoPix);
+        PedidoResponseDTO salvoCredito = service.criarPedido(dtoCredito);
+
+        assertEquals(FormaPagamento.PIX, salvoPix.getFormaPagamento());
+        assertEquals(StatusPagamento.PENDENTE, salvoPix.getStatusPagamento());
+        assertEquals(FormaPagamento.CREDITO, salvoCredito.getFormaPagamento());
+        assertEquals(StatusPagamento.PAGO, salvoCredito.getStatusPagamento());
+
+        Pedido pedidoPendente = new Pedido();
+        pedidoPendente.setId(5L);
+        pedidoPendente.setFormaPagamento(FormaPagamento.PIX);
+        pedidoPendente.setStatusPagamento(StatusPagamento.PENDENTE);
+
+        when(repository.findById(5L)).thenReturn(Optional.of(pedidoPendente));
+
+        PedidoResponseDTO confirmado = service.confirmarPagamento(5L);
+        assertEquals(StatusPagamento.PAGO, confirmado.getStatusPagamento());
     }
 }

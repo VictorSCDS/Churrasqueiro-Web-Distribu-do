@@ -21,6 +21,7 @@ replay_pid*
 node_modules/
 npm-debug.log*
 dist/
+/.env
 
 .DS_Store
 Thumbs.db
