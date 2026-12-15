@@ -233,6 +233,9 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       SPRING_DATA_REDIS_SENTINEL_NODES: ${PC1_IP}:26379,${PC2_IP}:26379,${PC3_IP}:26379
       SERVER_PORT: 8081
+      SEGURANCA_SERVICE_URL: http://seguranca-service:8084
+      JWT_SECRET: ${JWT_SECRET:-churrasqueiro-super-secret-key-2026-min-32-chars}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-churrasqueiro-internal-secret-2026}
     depends_on:
       postgres-gestao:
         condition: service_healthy
@@ -260,6 +263,22 @@ services:
     depends_on:
       postgres-pedidos:
         condition: service_healthy
+    networks:
+      - churrasqueiro-net
+    restart: unless-stopped
+
+  seguranca-service:
+    profiles: ["pc1"]
+    build:
+      context: ./backend/seguranca-service
+    container_name: seguranca-service-1
+    ports:
+      - "8084:8084"
+    environment:
+      SERVER_PORT: 8084
+      JWT_SECRET: ${JWT_SECRET:-churrasqueiro-super-secret-key-2026-min-32-chars}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-480}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-churrasqueiro-internal-secret-2026}
     networks:
       - churrasqueiro-net
     restart: unless-stopped
@@ -368,6 +387,9 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
       SPRING_DATA_REDIS_SENTINEL_NODES: ${PC1_IP}:26379,${PC2_IP}:26379,${PC3_IP}:26379
       SERVER_PORT: 8081
+      SEGURANCA_SERVICE_URL: http://${PC2_IP}:8084
+      JWT_SECRET: ${JWT_SECRET:-churrasqueiro-super-secret-key-2026-min-32-chars}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-churrasqueiro-internal-secret-2026}
     depends_on:
       redis-replica-2:
         condition: service_healthy
@@ -388,6 +410,22 @@ services:
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
       SERVER_PORT: 8083
+    networks:
+      - churrasqueiro-net
+    restart: unless-stopped
+
+  seguranca-service-2:
+    profiles: ["pc2"]
+    build:
+      context: ./backend/seguranca-service
+    container_name: seguranca-service-2
+    ports:
+      - "8084:8084"
+    environment:
+      SERVER_PORT: 8084
+      JWT_SECRET: ${JWT_SECRET:-churrasqueiro-super-secret-key-2026-min-32-chars}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-480}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-churrasqueiro-internal-secret-2026}
     networks:
       - churrasqueiro-net
     restart: unless-stopped
@@ -479,6 +517,9 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
       SPRING_DATA_REDIS_SENTINEL_NODES: ${PC1_IP}:26379,${PC2_IP}:26379,${PC3_IP}:26379
       SERVER_PORT: 8081
+      SEGURANCA_SERVICE_URL: http://${PC3_IP}:8084
+      JWT_SECRET: ${JWT_SECRET:-churrasqueiro-super-secret-key-2026-min-32-chars}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-churrasqueiro-internal-secret-2026}
     depends_on:
       redis-replica-3:
         condition: service_healthy
@@ -499,6 +540,22 @@ services:
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
       SERVER_PORT: 8083
+    networks:
+      - churrasqueiro-net
+    restart: unless-stopped
+
+  seguranca-service-3:
+    profiles: ["pc3"]
+    build:
+      context: ./backend/seguranca-service
+    container_name: seguranca-service-3
+    ports:
+      - "8084:8084"
+    environment:
+      SERVER_PORT: 8084
+      JWT_SECRET: ${JWT_SECRET:-churrasqueiro-super-secret-key-2026-min-32-chars}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-480}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-churrasqueiro-internal-secret-2026}
     networks:
       - churrasqueiro-net
     restart: unless-stopped

@@ -26,4 +26,8 @@ public class LoginResponseDTO {
 
     @Schema(description = "Mensagem informativa sobre o resultado da autenticação", example = "Login realizado com sucesso")
     private String mensagem;
+
+    private String token;
+
+    private String tipo;
 }
