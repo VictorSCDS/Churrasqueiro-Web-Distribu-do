@@ -45,3 +45,37 @@ function configurarHeaderUsuario() {
     });
   }
 }
+
+(function ativarRastreioConsole() {
+  if (typeof window === 'undefined' || typeof window.fetch !== 'function' || window.__rastreioAtivo) return;
+  window.__rastreioAtivo = true;
+  const fetchOriginal = window.fetch.bind(window);
+
+  window.fetch = async function (input, init) {
+    const url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+    const metodo = (init && init.method) || (input && input.method) || 'GET';
+    if (!url.includes('/api/')) {
+      return fetchOriginal(input, init);
+    }
+
+    const inicio = performance.now();
+    try {
+      const res = await fetchOriginal(input, init);
+      const tempoMs = Math.round(performance.now() - inicio);
+      const backend = res.headers.get('X-Backend') || 'desconhecido';
+      const no = res.headers.get('X-Rastreio-No') || 'N/A';
+      const banco = res.headers.get('X-Rastreio-Banco') || 'N/A';
+      const msg = `[RASTREIO] ${metodo.toUpperCase()} ${url} | STATUS=${res.status} (${tempoMs}ms) | PC/BACKEND=${backend} | NO=${no} | BANCO=${banco}`;
+      if (res.ok) {
+        console.log(msg);
+      } else {
+        console.warn(msg);
+      }
+      return res;
+    } catch (err) {
+      const tempoMs = Math.round(performance.now() - inicio);
+      console.warn(`[RASTREIO] ${metodo.toUpperCase()} ${url} | FALHA (${tempoMs}ms) | ${err.message}`);
+      throw err;
+    }
+  };
+})();
