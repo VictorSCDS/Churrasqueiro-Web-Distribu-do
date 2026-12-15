@@ -47,12 +47,23 @@ function salvarCacheLocal(lista) {
   } catch (_) { }
 }
 
+function obterHeadersAuth(extras = {}) {
+  const headers = { ...extras };
+  try {
+    const usuario = JSON.parse(localStorage.getItem('usuario_logado') || 'null');
+    if (usuario && usuario.token) {
+      headers['Authorization'] = `Bearer ${usuario.token}`;
+    }
+  } catch (_) { }
+  return headers;
+}
+
 const equipeService = {
   async listar() {
     try {
       const response = await fetch(GESTAO_API_URL, {
         method: 'GET',
-        headers: { 'Accept': 'application/json' }
+        headers: obterHeadersAuth({ 'Accept': 'application/json' })
       });
 
       if (!response.ok) {
@@ -70,7 +81,9 @@ const equipeService = {
 
   async buscarPorId(id) {
     try {
-      const response = await fetch(`${GESTAO_API_URL}/${id}`);
+      const response = await fetch(`${GESTAO_API_URL}/${id}`, {
+        headers: obterHeadersAuth()
+      });
       if (!response.ok) throw new Error('Não encontrado no servidor');
       return await response.json();
     } catch (_) {
@@ -83,7 +96,7 @@ const equipeService = {
     try {
       const response = await fetch(GESTAO_API_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: obterHeadersAuth({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(dto)
       });
 
@@ -119,7 +132,7 @@ const equipeService = {
     try {
       const response = await fetch(`${GESTAO_API_URL}/${id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: obterHeadersAuth({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(dto)
       });
 
@@ -158,7 +171,8 @@ const equipeService = {
   async deletar(id) {
     try {
       const response = await fetch(`${GESTAO_API_URL}/${id}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: obterHeadersAuth()
       });
       if (!response.ok && response.status !== 204) {
         throw new Error('Falha ao excluir no servidor');
