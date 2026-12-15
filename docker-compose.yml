@@ -48,6 +48,7 @@ services:
     image: docker.io/library/postgres:16-alpine
     container_name: postgres-pedidos-churrasqueiro
     restart: unless-stopped
+    command: ["postgres", "-c", "wal_level=replica", "-c", "max_wal_senders=10"]
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -64,6 +65,40 @@ services:
       start_period: 10s
     networks:
       - churrasqueiro-net
+
+  postgres-pedidos-replica-2:
+    profiles: ["pc2"]
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PRIMARY_HOST: "${PC1_IP:-}"
+      REPLICATION_PASSWORD: "${POSTGRES_REPLICATION_PASSWORD:-}"
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5434:5432"
+    networks:
+      - churrasqueiro-net
+    entrypoint: ["/bin/sh", "/usr/local/bin/iniciar-replica.sh"]
+    volumes:
+      - postgres_pedidos_replica_2_data:/var/lib/postgresql/data
+      - ./infra/postgres/iniciar-replica.sh:/usr/local/bin/iniciar-replica.sh:ro
+
+  postgres-pedidos-replica-3:
+    profiles: ["pc3"]
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PRIMARY_HOST: "${PC1_IP:-}"
+      REPLICATION_PASSWORD: "${POSTGRES_REPLICATION_PASSWORD:-}"
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5434:5432"
+    networks:
+      - churrasqueiro-net
+    entrypoint: ["/bin/sh", "/usr/local/bin/iniciar-replica.sh"]
+    volumes:
+      - postgres_pedidos_replica_3_data:/var/lib/postgresql/data
+      - ./infra/postgres/iniciar-replica.sh:/usr/local/bin/iniciar-replica.sh:ro
 
   kafka:
     profiles: ["pc1"]
@@ -90,8 +125,8 @@ services:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:29092 --list > /dev/null 2>&1"]
       interval: 10s
       timeout: 10s
-      retries: 10
-      start_period: 20s
+      retries: 12
+      start_period: 30s
     networks:
       - churrasqueiro-net
 
@@ -141,14 +176,20 @@ services:
       - "26379:26379"
     environment:
       PC1_IP: ${PC1_IP}
-    command: >
-      sh -c "printf 'port 26379\n
-      sentinel monitor mymaster $${PC1_IP} 6379 2\n
-      sentinel down-after-milliseconds mymaster 5000\n
-      sentinel failover-timeout mymaster 10000\n
-      sentinel parallel-syncs mymaster 1\n
-      sentinel announce-ip $${PC1_IP}\n
-      sentinel announce-port 26379\n' > /tmp/sentinel.conf && redis-sentinel /tmp/sentinel.conf"
+    command:
+      - sh
+      - -c
+      - |
+        cat <<EOF > /tmp/sentinel.conf
+        port 26379
+        sentinel monitor mymaster $${PC1_IP} 6379 2
+        sentinel down-after-milliseconds mymaster 5000
+        sentinel failover-timeout mymaster 10000
+        sentinel parallel-syncs mymaster 1
+        sentinel announce-ip $${PC1_IP}
+        sentinel announce-port 26379
+        EOF
+        exec redis-sentinel /tmp/sentinel.conf
     depends_on:
       redis-master:
         condition: service_healthy
@@ -172,8 +213,6 @@ services:
     depends_on:
       postgres-cardapio:
         condition: service_healthy
-      kafka:
-        condition: service_healthy
       redis-master:
         condition: service_healthy
     networks:
@@ -194,6 +233,9 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       SPRING_DATA_REDIS_SENTINEL_NODES: ${PC1_IP}:26379,${PC2_IP}:26379,${PC3_IP}:26379
       SERVER_PORT: 8081
+      SEGURANCA_SERVICE_URL: http://seguranca-service:8084
+      JWT_SECRET: ${JWT_SECRET:-churrasqueiro-super-secret-key-2026-min-32-chars}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-churrasqueiro-internal-secret-2026}
     depends_on:
       postgres-gestao:
         condition: service_healthy
@@ -221,14 +263,28 @@ services:
     depends_on:
       postgres-pedidos:
         condition: service_healthy
-      kafka:
-        condition: service_healthy
+    networks:
+      - churrasqueiro-net
+    restart: unless-stopped
+
+  seguranca-service:
+    profiles: ["pc1"]
+    build:
+      context: ./backend/seguranca-service
+    container_name: seguranca-service-1
+    ports:
+      - "8084:8084"
+    environment:
+      SERVER_PORT: 8084
+      JWT_SECRET: ${JWT_SECRET:-churrasqueiro-super-secret-key-2026-min-32-chars}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-480}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-churrasqueiro-internal-secret-2026}
     networks:
       - churrasqueiro-net
     restart: unless-stopped
 
   frontend:
-    profiles: ["pc1"]
+    profiles: ["pc1", "pc2", "pc3"]
     build:
       context: ./frontend
     container_name: frontend-churrasqueiro
@@ -240,10 +296,6 @@ services:
       PC3_IP: ${PC3_IP}
     volumes:
       - ./nginx.conf:/etc/nginx/templates/default.conf.template:ro
-    depends_on:
-      - gestao-service
-      - cardapio-service
-      - pedidos-service
     networks:
       - churrasqueiro-net
     restart: unless-stopped
@@ -280,14 +332,20 @@ services:
     environment:
       PC1_IP: ${PC1_IP}
       PC2_IP: ${PC2_IP}
-    command: >
-      sh -c "printf 'port 26379\n
-      sentinel monitor mymaster $${PC1_IP} 6379 2\n
-      sentinel down-after-milliseconds mymaster 5000\n
-      sentinel failover-timeout mymaster 10000\n
-      sentinel parallel-syncs mymaster 1\n
-      sentinel announce-ip $${PC2_IP}\n
-      sentinel announce-port 26379\n' > /tmp/sentinel.conf && redis-sentinel /tmp/sentinel.conf"
+    command:
+      - sh
+      - -c
+      - |
+        cat <<EOF > /tmp/sentinel.conf
+        port 26379
+        sentinel monitor mymaster $${PC1_IP} 6379 2
+        sentinel down-after-milliseconds mymaster 5000
+        sentinel failover-timeout mymaster 10000
+        sentinel parallel-syncs mymaster 1
+        sentinel announce-ip $${PC2_IP}
+        sentinel announce-port 26379
+        EOF
+        exec redis-sentinel /tmp/sentinel.conf
     depends_on:
       redis-replica-2:
         condition: service_healthy
@@ -329,6 +387,9 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
       SPRING_DATA_REDIS_SENTINEL_NODES: ${PC1_IP}:26379,${PC2_IP}:26379,${PC3_IP}:26379
       SERVER_PORT: 8081
+      SEGURANCA_SERVICE_URL: http://${PC2_IP}:8084
+      JWT_SECRET: ${JWT_SECRET:-churrasqueiro-super-secret-key-2026-min-32-chars}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-churrasqueiro-internal-secret-2026}
     depends_on:
       redis-replica-2:
         condition: service_healthy
@@ -349,6 +410,22 @@ services:
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
       SERVER_PORT: 8083
+    networks:
+      - churrasqueiro-net
+    restart: unless-stopped
+
+  seguranca-service-2:
+    profiles: ["pc2"]
+    build:
+      context: ./backend/seguranca-service
+    container_name: seguranca-service-2
+    ports:
+      - "8084:8084"
+    environment:
+      SERVER_PORT: 8084
+      JWT_SECRET: ${JWT_SECRET:-churrasqueiro-super-secret-key-2026-min-32-chars}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-480}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-churrasqueiro-internal-secret-2026}
     networks:
       - churrasqueiro-net
     restart: unless-stopped
@@ -385,14 +462,20 @@ services:
     environment:
       PC1_IP: ${PC1_IP}
       PC3_IP: ${PC3_IP}
-    command: >
-      sh -c "printf 'port 26379\n
-      sentinel monitor mymaster $${PC1_IP} 6379 2\n
-      sentinel down-after-milliseconds mymaster 5000\n
-      sentinel failover-timeout mymaster 10000\n
-      sentinel parallel-syncs mymaster 1\n
-      sentinel announce-ip $${PC3_IP}\n
-      sentinel announce-port 26379\n' > /tmp/sentinel.conf && redis-sentinel /tmp/sentinel.conf"
+    command:
+      - sh
+      - -c
+      - |
+        cat <<EOF > /tmp/sentinel.conf
+        port 26379
+        sentinel monitor mymaster $${PC1_IP} 6379 2
+        sentinel down-after-milliseconds mymaster 5000
+        sentinel failover-timeout mymaster 10000
+        sentinel parallel-syncs mymaster 1
+        sentinel announce-ip $${PC3_IP}
+        sentinel announce-port 26379
+        EOF
+        exec redis-sentinel /tmp/sentinel.conf
     depends_on:
       redis-replica-3:
         condition: service_healthy
@@ -434,6 +517,9 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: ${PC1_IP}:9092
       SPRING_DATA_REDIS_SENTINEL_NODES: ${PC1_IP}:26379,${PC2_IP}:26379,${PC3_IP}:26379
       SERVER_PORT: 8081
+      SEGURANCA_SERVICE_URL: http://${PC3_IP}:8084
+      JWT_SECRET: ${JWT_SECRET:-churrasqueiro-super-secret-key-2026-min-32-chars}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-churrasqueiro-internal-secret-2026}
     depends_on:
       redis-replica-3:
         condition: service_healthy
@@ -458,8 +544,24 @@ services:
       - churrasqueiro-net
     restart: unless-stopped
 
+  seguranca-service-3:
+    profiles: ["pc3"]
+    build:
+      context: ./backend/seguranca-service
+    container_name: seguranca-service-3
+    ports:
+      - "8084:8084"
+    environment:
+      SERVER_PORT: 8084
+      JWT_SECRET: ${JWT_SECRET:-churrasqueiro-super-secret-key-2026-min-32-chars}
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-480}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-churrasqueiro-internal-secret-2026}
+    networks:
+      - churrasqueiro-net
+    restart: unless-stopped
+
   prometheus:
-    profiles: ["pc1"]
+    profiles: ["pc1", "pc2", "pc3"]
     image: docker.io/prom/prometheus:latest
     container_name: prometheus-churrasqueiro
     ports:
@@ -467,16 +569,12 @@ services:
     volumes:
       - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
-    depends_on:
-      - gestao-service
-      - cardapio-service
-      - pedidos-service
     networks:
       - churrasqueiro-net
     restart: unless-stopped
 
   grafana:
-    profiles: ["pc1"]
+    profiles: ["pc1", "pc2", "pc3"]
     image: docker.io/grafana/grafana:latest
     container_name: grafana-churrasqueiro
     ports:
@@ -495,12 +593,107 @@ services:
       - churrasqueiro-net
     restart: unless-stopped
 
+  uptime-kuma:
+    profiles: ["pc1", "pc2", "pc3"]
+    image: docker.io/louislam/uptime-kuma:1
+    container_name: uptime-kuma-churrasqueiro
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    volumes:
+      - uptime_kuma_data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - churrasqueiro-net
+
+  etcd-local:
+    profiles: ["ha-local"]
+    image: quay.io/coreos/etcd:v3.6.0
+    command:
+      - /usr/local/bin/etcd
+      - --name=etcd-local
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd-local:2379
+    volumes:
+      - etcd_local_data:/etcd-data
+    networks:
+      - churrasqueiro-net
+
+  patroni-pedidos-1:
+    profiles: ["ha-local"]
+    build:
+      context: ./infra/postgres/patroni
+    user: postgres
+    environment:
+      PATRONI_SUPERUSER_PASSWORD: "${PATRONI_LOCAL_SUPERUSER_PASSWORD:-}"
+      PATRONI_REPLICATION_PASSWORD: "${POSTGRES_REPLICATION_PASSWORD:-}"
+    depends_on:
+      - etcd-local
+    volumes:
+      - patroni_pedidos_1_data:/var/lib/postgresql/data
+      - ./infra/postgres/patroni/pedidos-1.yml:/etc/patroni.yml:ro
+    networks:
+      - churrasqueiro-net
+
+  patroni-pedidos-2:
+    profiles: ["ha-local"]
+    build:
+      context: ./infra/postgres/patroni
+    user: postgres
+    environment:
+      PATRONI_SUPERUSER_PASSWORD: "${PATRONI_LOCAL_SUPERUSER_PASSWORD:-}"
+      PATRONI_REPLICATION_PASSWORD: "${POSTGRES_REPLICATION_PASSWORD:-}"
+    depends_on:
+      - etcd-local
+    volumes:
+      - patroni_pedidos_2_data:/var/lib/postgresql/data
+      - ./infra/postgres/patroni/pedidos-2.yml:/etc/patroni.yml:ro
+    networks:
+      - churrasqueiro-net
+
+  patroni-pedidos-3:
+    profiles: ["ha-local"]
+    build:
+      context: ./infra/postgres/patroni
+    user: postgres
+    environment:
+      PATRONI_SUPERUSER_PASSWORD: "${PATRONI_LOCAL_SUPERUSER_PASSWORD:-}"
+      PATRONI_REPLICATION_PASSWORD: "${POSTGRES_REPLICATION_PASSWORD:-}"
+    depends_on:
+      - etcd-local
+    volumes:
+      - patroni_pedidos_3_data:/var/lib/postgresql/data
+      - ./infra/postgres/patroni/pedidos-3.yml:/etc/patroni.yml:ro
+    networks:
+      - churrasqueiro-net
+
+  pedidos-service-ha-local:
+    profiles: ["ha-local"]
+    build:
+      context: ./backend/pedidos-service
+    ports:
+      - "127.0.0.1:18083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://patroni-pedidos-1:5432,patroni-pedidos-2:5432,patroni-pedidos-3:5432/pedidos_db?targetServerType=primary&connectTimeout=3&hostRecheckSeconds=2"
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: "${PATRONI_LOCAL_SUPERUSER_PASSWORD:-}"
+    networks:
+      - churrasqueiro-net
+
 volumes:
   postgres_gestao_data:
   postgres_cardapio_data:
   postgres_pedidos_data:
+  postgres_pedidos_replica_2_data:
+  postgres_pedidos_replica_3_data:
   prometheus_data:
   grafana_data:
+  uptime_kuma_data:
+  etcd_local_data:
+  patroni_pedidos_1_data:
+  patroni_pedidos_2_data:
+  patroni_pedidos_3_data:
 
 networks:
   churrasqueiro-net:

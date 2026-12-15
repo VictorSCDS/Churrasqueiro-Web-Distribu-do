@@ -1,9 +1,7 @@
 package com.churrasqueiro.gestao.service;
 
-import com.churrasqueiro.gestao.dto.FuncionarioRequestDTO;
-import com.churrasqueiro.gestao.dto.FuncionarioResponseDTO;
-import com.churrasqueiro.gestao.dto.LoginRequestDTO;
-import com.churrasqueiro.gestao.dto.LoginResponseDTO;
+import com.churrasqueiro.gestao.client.SecurityClient;
+import com.churrasqueiro.gestao.dto.*;
 import com.churrasqueiro.gestao.model.Funcionario;
 import com.churrasqueiro.gestao.repository.FuncionarioRepository;
 import org.springframework.cache.annotation.CacheEvict;
@@ -27,10 +25,19 @@ public class FuncionarioService {
 
     private final FuncionarioRepository repository;
     private final KafkaTemplate<String, Object> kafkaTemplate;
+    private final PasswordHashService passwordHashService;
+    private final SecurityClient securityClient;
 
-    public FuncionarioService(FuncionarioRepository repository, KafkaTemplate<String, Object> kafkaTemplate) {
+    public FuncionarioService(
+            FuncionarioRepository repository,
+            KafkaTemplate<String, Object> kafkaTemplate,
+            PasswordHashService passwordHashService,
+            SecurityClient securityClient
+    ) {
         this.repository = repository;
         this.kafkaTemplate = kafkaTemplate;
+        this.passwordHashService = passwordHashService;
+        this.securityClient = securityClient;
     }
 
     @Cacheable(value = "funcionarios", key = "'todos'")
@@ -59,7 +66,7 @@ public class FuncionarioService {
         Funcionario funcionario = Funcionario.builder()
                 .nome(dto.getNome())
                 .email(dto.getEmail())
-                .senha(dto.getSenha())
+                .senha(passwordHashService.hashPassword(dto.getSenha()))
                 .cargo(dto.getCargo())
                 .ativo(true)
                 .build();
@@ -85,7 +92,7 @@ public class FuncionarioService {
         funcionario.setEmail(dto.getEmail());
         funcionario.setCargo(dto.getCargo());
         if (dto.getSenha() != null && !dto.getSenha().isBlank()) {
-            funcionario.setSenha(dto.getSenha());
+            funcionario.setSenha(passwordHashService.hashPassword(dto.getSenha()));
         }
 
         Funcionario atualizado = repository.save(funcionario);
@@ -109,7 +116,7 @@ public class FuncionarioService {
         Funcionario funcionario = repository.findByEmail(dto.getEmail())
                 .orElseThrow(() -> new RuntimeException("Credenciais inválidas: e-mail não encontrado."));
 
-        if (!funcionario.getSenha().equals(dto.getSenha())) {
+        if (!passwordHashService.isPasswordCorrect(dto.getSenha(), funcionario.getSenha())) {
             throw new RuntimeException("Credenciais inválidas: senha incorreta.");
         }
 
@@ -117,11 +124,22 @@ public class FuncionarioService {
             throw new RuntimeException("Este funcionário está inativo no sistema.");
         }
 
+        TokenResponseDTO tokenResponse = securityClient.gerarToken(
+                new TokenRequestDTO(
+                        funcionario.getId(),
+                        funcionario.getNome(),
+                        funcionario.getEmail(),
+                        funcionario.getCargo().name()
+                )
+        );
+
         return LoginResponseDTO.builder()
                 .id(funcionario.getId())
                 .nome(funcionario.getNome())
                 .email(funcionario.getEmail())
                 .cargo(funcionario.getCargo())
+                .token(tokenResponse.token())
+                .tipo(tokenResponse.tipo())
                 .mensagem("Login realizado com sucesso!")
                 .build();
     }
@@ -156,7 +174,7 @@ public class FuncionarioService {
             throw new IllegalArgumentException("Código de recuperação inválido.");
         }
 
-        funcionario.setSenha(dto.getNovaSenha());
+        funcionario.setSenha(passwordHashService.hashPassword(dto.getNovaSenha()));
         funcionario.setCodigoRecuperacao(null);
         repository.save(funcionario);
     }
