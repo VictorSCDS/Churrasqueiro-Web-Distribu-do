@@ -27,7 +27,7 @@ public class SecurityConfiguration {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/auth/**", "/error", "/actuator/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/funcionarios/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/funcionarios/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/funcionarios/**").hasRole("ADMIN")
