@@ -176,14 +176,20 @@ services:
       - "26379:26379"
     environment:
       PC1_IP: ${PC1_IP}
-    command: >
-      sh -c "printf 'port 26379\n
-      sentinel monitor mymaster $${PC1_IP} 6379 2\n
-      sentinel down-after-milliseconds mymaster 5000\n
-      sentinel failover-timeout mymaster 10000\n
-      sentinel parallel-syncs mymaster 1\n
-      sentinel announce-ip $${PC1_IP}\n
-      sentinel announce-port 26379\n' > /tmp/sentinel.conf && redis-sentinel /tmp/sentinel.conf"
+    command:
+      - sh
+      - -c
+      - |
+        cat <<EOF > /tmp/sentinel.conf
+        port 26379
+        sentinel monitor mymaster $${PC1_IP} 6379 2
+        sentinel down-after-milliseconds mymaster 5000
+        sentinel failover-timeout mymaster 10000
+        sentinel parallel-syncs mymaster 1
+        sentinel announce-ip $${PC1_IP}
+        sentinel announce-port 26379
+        EOF
+        exec redis-sentinel /tmp/sentinel.conf
     depends_on:
       redis-master:
         condition: service_healthy
@@ -307,14 +313,20 @@ services:
     environment:
       PC1_IP: ${PC1_IP}
       PC2_IP: ${PC2_IP}
-    command: >
-      sh -c "printf 'port 26379\n
-      sentinel monitor mymaster $${PC1_IP} 6379 2\n
-      sentinel down-after-milliseconds mymaster 5000\n
-      sentinel failover-timeout mymaster 10000\n
-      sentinel parallel-syncs mymaster 1\n
-      sentinel announce-ip $${PC2_IP}\n
-      sentinel announce-port 26379\n' > /tmp/sentinel.conf && redis-sentinel /tmp/sentinel.conf"
+    command:
+      - sh
+      - -c
+      - |
+        cat <<EOF > /tmp/sentinel.conf
+        port 26379
+        sentinel monitor mymaster $${PC1_IP} 6379 2
+        sentinel down-after-milliseconds mymaster 5000
+        sentinel failover-timeout mymaster 10000
+        sentinel parallel-syncs mymaster 1
+        sentinel announce-ip $${PC2_IP}
+        sentinel announce-port 26379
+        EOF
+        exec redis-sentinel /tmp/sentinel.conf
     depends_on:
       redis-replica-2:
         condition: service_healthy
@@ -412,14 +424,20 @@ services:
     environment:
       PC1_IP: ${PC1_IP}
       PC3_IP: ${PC3_IP}
-    command: >
-      sh -c "printf 'port 26379\n
-      sentinel monitor mymaster $${PC1_IP} 6379 2\n
-      sentinel down-after-milliseconds mymaster 5000\n
-      sentinel failover-timeout mymaster 10000\n
-      sentinel parallel-syncs mymaster 1\n
-      sentinel announce-ip $${PC3_IP}\n
-      sentinel announce-port 26379\n' > /tmp/sentinel.conf && redis-sentinel /tmp/sentinel.conf"
+    command:
+      - sh
+      - -c
+      - |
+        cat <<EOF > /tmp/sentinel.conf
+        port 26379
+        sentinel monitor mymaster $${PC1_IP} 6379 2
+        sentinel down-after-milliseconds mymaster 5000
+        sentinel failover-timeout mymaster 10000
+        sentinel parallel-syncs mymaster 1
+        sentinel announce-ip $${PC3_IP}
+        sentinel announce-port 26379
+        EOF
+        exec redis-sentinel /tmp/sentinel.conf
     depends_on:
       redis-replica-3:
         condition: service_healthy
@@ -486,7 +504,7 @@ services:
     restart: unless-stopped
 
   prometheus:
-    profiles: [ "pc1", "pc2", "pc3" ]
+    profiles: ["pc1", "pc2", "pc3"]
     image: docker.io/prom/prometheus:latest
     container_name: prometheus-churrasqueiro
     ports:
@@ -499,7 +517,7 @@ services:
     restart: unless-stopped
 
   grafana:
-    profiles: [ "pc1", "pc2", "pc3" ]
+    profiles: ["pc1", "pc2", "pc3"]
     image: docker.io/grafana/grafana:latest
     container_name: grafana-churrasqueiro
     ports:
@@ -517,7 +535,7 @@ services:
     networks:
       - churrasqueiro-net
     restart: unless-stopped
-  
+
   etcd-local:
     profiles: ["ha-local"]
     image: quay.io/coreos/etcd:v3.6.0
@@ -604,7 +622,7 @@ volumes:
   etcd_local_data:
   patroni_pedidos_1_data:
   patroni_pedidos_2_data:
-  patroni_pedidos_3_data:  
+  patroni_pedidos_3_data:
 
 networks:
   churrasqueiro-net:

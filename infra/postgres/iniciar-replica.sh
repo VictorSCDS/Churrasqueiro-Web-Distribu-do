@@ -5,6 +5,7 @@ set -eu
 : "${REPLICATION_PASSWORD:?Defina POSTGRES_REPLICATION_PASSWORD no .env}"
 
 umask 077
+rm -f /tmp/replicacao.pgpass
 escaped_password=$(printf '%s' "$REPLICATION_PASSWORD" | sed 's/[\\:]/\\&/g')
 printf '%s:5434:replication:replicador:%s\n' \
   "$PRIMARY_HOST" "$escaped_password" > /tmp/replicacao.pgpass
