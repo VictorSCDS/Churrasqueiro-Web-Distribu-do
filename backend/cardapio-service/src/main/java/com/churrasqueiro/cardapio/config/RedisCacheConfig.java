@@ -8,8 +8,10 @@ import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.interceptor.CacheErrorHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.cache.BatchStrategies;
 import org.springframework.data.redis.cache.RedisCacheConfiguration;
 import org.springframework.data.redis.cache.RedisCacheManager;
+import org.springframework.data.redis.cache.RedisCacheWriter;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.RedisSerializer;
@@ -25,16 +27,20 @@ public class RedisCacheConfig implements CachingConfigurer {
     @Bean
     public RedisCacheManager cacheManager(RedisConnectionFactory connectionFactory) {
         RedisCacheConfiguration defaultConfig = RedisCacheConfiguration.defaultCacheConfig()
-                .entryTtl(Duration.ofMinutes(10))
+                .entryTtl(Duration.ofSeconds(60))
                 .disableCachingNullValues()
                 .serializeKeysWith(
                         RedisSerializationContext.SerializationPair.fromSerializer(RedisSerializer.string()))
                 .serializeValuesWith(
                         RedisSerializationContext.SerializationPair.fromSerializer(RedisSerializer.json()));
 
-        return RedisCacheManager.builder(connectionFactory)
+        RedisCacheWriter cacheWriter = RedisCacheWriter.nonLockingRedisCacheWriter(
+                connectionFactory, BatchStrategies.scan(100));
+
+        return RedisCacheManager.builder(cacheWriter)
                 .cacheDefaults(defaultConfig)
-                .withCacheConfiguration("cardapio-estatisticas", defaultConfig.entryTtl(Duration.ofMinutes(5)))
+                .withCacheConfiguration("cardapio-estatisticas", defaultConfig.entryTtl(Duration.ofSeconds(30)))
+                .transactionAware()
                 .build();
     }
 
@@ -43,22 +49,22 @@ public class RedisCacheConfig implements CachingConfigurer {
         return new CacheErrorHandler() {
             @Override
             public void handleCacheGetError(RuntimeException e, Cache cache, Object key) {
-                log.warn("Redis indisponivel no GET (chave {}): seguindo para o banco. Erro: {}", key, e.getMessage());
+                log.warn("Redis indisponivel no GET ({}::{}): {}", cache.getName(), key, e.getMessage());
             }
 
             @Override
             public void handleCachePutError(RuntimeException e, Cache cache, Object key, Object value) {
-                log.warn("Redis indisponivel no PUT (chave {}): {}", key, e.getMessage());
+                log.warn("Redis indisponivel no PUT ({}::{}): {}", cache.getName(), key, e.getMessage());
             }
 
             @Override
             public void handleCacheEvictError(RuntimeException e, Cache cache, Object key) {
-                log.warn("Redis indisponivel no EVICT (chave {}): {}", key, e.getMessage());
+                log.error("Falha ao invalidar cache ({}::{}): {}", cache.getName(), key, e.getMessage(), e);
             }
 
             @Override
             public void handleCacheClearError(RuntimeException e, Cache cache) {
-                log.warn("Redis indisponivel no CLEAR: {}", e.getMessage());
+                log.error("Falha ao limpar cache ({}): {}", cache.getName(), e.getMessage(), e);
             }
         };
     }
