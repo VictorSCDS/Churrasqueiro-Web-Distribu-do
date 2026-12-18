@@ -2,10 +2,502 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="refresh" content="0; url=cardapio/cardapio.html">
-  <title>O Churrasqueiro - Cardápio</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>O Churrasqueiro - Bem-vindo</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="shared/css/global.css">
+
+  <style>
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1f1010 0%, #0d0d0d 65%);
+      color: #ffffff;
+      font-family: 'Montserrat', sans-serif;
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+    }
+
+    .landing-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px 32px;
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .landing-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: #fff;
+    }
+
+    .landing-brand img {
+      height: 44px;
+      width: auto;
+    }
+
+    .landing-brand-text {
+      font-family: 'Anton', sans-serif;
+      font-size: 1.4rem;
+      letter-spacing: 1px;
+    }
+
+    .landing-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-header-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e4e4e7;
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+
+    .btn-header-ghost:hover {
+      background: rgba(220, 38, 38, 0.16);
+      border-color: #dc2626;
+      color: #ffffff;
+    }
+
+    .landing-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .hero-logo {
+      width: 110px;
+      margin-bottom: 16px;
+    }
+
+    .hero-title {
+      font-family: 'Anton', sans-serif;
+      font-size: clamp(2.4rem, 5vw, 3.8rem);
+      letter-spacing: 2px;
+      margin: 0 0 8px 0;
+    }
+
+    .hero-subtitle {
+      color: #a1a1aa;
+      font-size: 1.05rem;
+      max-width: 520px;
+      margin: 0 0 40px 0;
+      line-height: 1.5;
+    }
+
+    .opcoes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 24px;
+      width: 100%;
+      max-width: 640px;
+    }
+
+    .card-opcao {
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 18px;
+      padding: 36px 24px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      color: #ffffff;
+    }
+
+    .card-opcao:hover {
+      transform: translateY(-4px);
+      border-color: #dc2626;
+      box-shadow: 0 12px 30px rgba(220, 38, 38, 0.18);
+    }
+
+    .card-opcao-icone {
+      width: 68px;
+      height: 68px;
+      border-radius: 16px;
+      background: rgba(220, 38, 38, 0.15);
+      color: #ef4444;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+    }
+
+    .card-opcao-titulo {
+      font-family: 'Anton', sans-serif;
+      font-size: 1.6rem;
+      letter-spacing: 1px;
+      margin: 0;
+    }
+
+    .card-opcao-desc {
+      color: #a1a1aa;
+      font-size: 0.9rem;
+      margin: 0;
+      line-height: 1.4;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+
+    .modal-card {
+      background: #18181b;
+      border: 1px solid #27272a;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 480px;
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 28px;
+      text-align: left;
+    }
+
+    .campos-linha {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .cep-status {
+      font-size: 0.78rem;
+      margin-top: 4px;
+      display: block;
+      color: #a1a1aa;
+    }
+
+    .modal-topo {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .modal-topo h2 {
+      font-family: 'Anton', sans-serif;
+      font-size: 1.5rem;
+      margin: 0;
+      letter-spacing: 1px;
+    }
+
+    .btn-fechar {
+      background: transparent;
+      border: none;
+      color: #a1a1aa;
+      font-size: 1.3rem;
+      cursor: pointer;
+    }
+
+    .campo-grupo {
+      margin-bottom: 16px;
+    }
+
+    .campo-grupo label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #d4d4d8;
+      margin-bottom: 6px;
+    }
+
+    .campo-grupo input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: #09090b;
+      border: 1px solid #3f3f46;
+      color: #ffffff;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    .campo-grupo input:focus {
+      border-color: #dc2626;
+    }
+
+    .btn-confirmar {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: #dc2626;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .btn-confirmar:hover {
+      background: #b91c1c;
+    }
+  </style>
 </head>
-<body style="background: #0d0d0d; color: #fff; font-family: sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh;">
-  <p>Carregando Cardápio... <a href="cardapio/cardapio.html" style="color: #dc2626;">Clique aqui</a> caso não seja redirecionado automaticamente.</p>
+<body>
+
+  <header class="landing-header">
+    <a href="index.html" class="landing-brand">
+      <img src="shared/assets/logo-transparente.png" alt="Logo" onerror="this.style.display='none'">
+      <span class="landing-brand-text">O CHURRASQUEIRO</span>
+    </a>
+
+    <div class="landing-header-actions">
+      <a href="pedidos-cliente/pedidos-cliente.html" class="btn-header-ghost">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <span>Acompanhar Comanda</span>
+      </a>
+      <a href="login/login.html" class="btn-header-ghost" title="Acesso restrito para funcionários">
+        <i class="fa-solid fa-user-tie"></i>
+        <span>Funcionário</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="landing-main">
+    <img src="shared/assets/logo-transparente.png" alt="O Churrasqueiro" class="hero-logo" onerror="this.style.display='none'">
+    <h1 class="hero-title">COMO VOCÊ QUER PEDIR HOJE?</h1>
+    <p class="hero-subtitle">Hambúrguer artesanal assado na brasa de verdade. Escolha o atendimento abaixo para acessar o nosso cardápio.</p>
+
+    <div class="opcoes-grid">
+      <button type="button" class="card-opcao" id="btnEscolhaDelivery">
+        <div class="card-opcao-icone">
+          <i class="fa-solid fa-motorcycle"></i>
+        </div>
+        <h2 class="card-opcao-titulo">DELIVERY</h2>
+        <p class="card-opcao-desc">Receba seu pedido quentinho no conforto da sua casa.</p>
+      </button>
+
+      <button type="button" class="card-opcao" id="btnEscolhaRetirada">
+        <div class="card-opcao-icone">
+          <i class="fa-solid fa-bag-shopping"></i>
+        </div>
+        <h2 class="card-opcao-titulo">RETIRADA</h2>
+        <p class="card-opcao-desc">Faça seu pedido pelo celular e retire direto no balcão sem fila.</p>
+      </button>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="modalDadosBackdrop" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-topo">
+        <h2 id="modalTitulo">DADOS PARA DELIVERY</h2>
+        <button type="button" class="btn-fechar" id="btnFecharModal">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form id="formAtendimento">
+        <div class="campo-grupo">
+          <label for="clienteNome">Seu Nome</label>
+          <input type="text" id="clienteNome" placeholder="Ex: João Silva" required />
+        </div>
+
+        <div class="campo-grupo">
+          <label for="clienteTelefone">Telefone (WhatsApp)</label>
+          <input type="tel" id="clienteTelefone" placeholder="Ex: (81) 99999-9999" required />
+        </div>
+
+        <div id="grupoEndereco">
+          <div class="campos-linha">
+            <div class="campo-grupo">
+              <label for="clienteCep">CEP</label>
+              <input type="text" id="clienteCep" placeholder="00000-000" maxlength="9" />
+              <span class="cep-status" id="cepStatus"></span>
+            </div>
+            <div class="campo-grupo">
+              <label for="clienteNumero">Número</label>
+              <input type="text" id="clienteNumero" placeholder="Ex: 120" />
+            </div>
+          </div>
+
+          <div class="campo-grupo">
+            <label for="clienteRua">Rua / Logradouro</label>
+            <input type="text" id="clienteRua" placeholder="Preenchido pelo CEP ou digite" />
+          </div>
+
+          <div class="campos-linha">
+            <div class="campo-grupo">
+              <label for="clienteBairro">Bairro</label>
+              <input type="text" id="clienteBairro" placeholder="Bairro" />
+            </div>
+            <div class="campo-grupo">
+              <label for="clienteCidade">Cidade / UF</label>
+              <input type="text" id="clienteCidade" placeholder="Cidade - UF" />
+            </div>
+          </div>
+
+          <div class="campo-grupo">
+            <label for="clienteComplemento">Complemento / Referência (opcional)</label>
+            <input type="text" id="clienteComplemento" placeholder="Ex: Apto 202, próximo à praça" />
+          </div>
+        </div>
+
+        <button type="submit" class="btn-confirmar">
+          IR PARA O CARDÁPIO <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const modalBackdrop = document.getElementById('modalDadosBackdrop');
+    const modalTitulo = document.getElementById('modalTitulo');
+    const grupoEndereco = document.getElementById('grupoEndereco');
+    const inputNome = document.getElementById('clienteNome');
+    const inputTelefone = document.getElementById('clienteTelefone');
+    const inputCep = document.getElementById('clienteCep');
+    const cepStatus = document.getElementById('cepStatus');
+    const inputNumero = document.getElementById('clienteNumero');
+    const inputRua = document.getElementById('clienteRua');
+    const inputBairro = document.getElementById('clienteBairro');
+    const inputCidade = document.getElementById('clienteCidade');
+    const inputComplemento = document.getElementById('clienteComplemento');
+    const formAtendimento = document.getElementById('formAtendimento');
+
+    let tipoSelecionado = 'DELIVERY';
+
+    async function buscarCep(cepLimpo) {
+      if (cepStatus) {
+        cepStatus.style.color = '#a1a1aa';
+        cepStatus.textContent = 'Buscando endereço...';
+      }
+      try {
+        const res = await fetch(`https://viacep.com.br/ws/${cepLimpo}/json/`);
+        const data = await res.json();
+        if (data.erro) {
+          if (cepStatus) {
+            cepStatus.style.color = '#ef4444';
+            cepStatus.textContent = 'CEP não encontrado.';
+          }
+          return;
+        }
+        inputRua.value = data.logradouro || '';
+        inputBairro.value = data.bairro || '';
+        inputCidade.value = data.localidade ? `${data.localidade} - ${data.uf}` : '';
+        if (cepStatus) {
+          cepStatus.style.color = '#22c55e';
+          cepStatus.textContent = 'Endereço encontrado!';
+        }
+        inputNumero.focus();
+      } catch (_) {
+        if (cepStatus) {
+          cepStatus.style.color = '#f59e0b';
+          cepStatus.textContent = 'Não foi possível consultar o CEP. Preencha manualmente.';
+        }
+      }
+    }
+
+    if (inputCep) {
+      inputCep.addEventListener('input', () => {
+        let digitos = inputCep.value.replace(/\D/g, '').slice(0, 8);
+        if (digitos.length > 5) {
+          inputCep.value = `${digitos.slice(0, 5)}-${digitos.slice(5)}`;
+        } else {
+          inputCep.value = digitos;
+        }
+        if (digitos.length === 8) {
+          buscarCep(digitos);
+        } else if (cepStatus) {
+          cepStatus.textContent = '';
+        }
+      });
+    }
+
+    function abrirModalAtendimento(tipo) {
+      tipoSelecionado = tipo;
+      const isDelivery = tipo === 'DELIVERY';
+      modalTitulo.textContent = isDelivery ? 'DADOS PARA DELIVERY' : 'DADOS PARA RETIRADA';
+      grupoEndereco.style.display = isDelivery ? 'block' : 'none';
+      inputCep.required = isDelivery;
+      inputNumero.required = isDelivery;
+      inputRua.required = isDelivery;
+      inputBairro.required = isDelivery;
+      inputCidade.required = isDelivery;
+
+      try {
+        const salvo = JSON.parse(localStorage.getItem('churrasqueiro_atendimento') || 'null');
+        if (salvo) {
+          if (salvo.nome) inputNome.value = salvo.nome;
+          if (salvo.telefone) inputTelefone.value = salvo.telefone;
+          if (salvo.cep) inputCep.value = salvo.cep;
+          if (salvo.numero) inputNumero.value = salvo.numero;
+          if (salvo.rua) inputRua.value = salvo.rua;
+          if (salvo.bairro) inputBairro.value = salvo.bairro;
+          if (salvo.cidade) inputCidade.value = salvo.cidade;
+          if (salvo.complemento) inputComplemento.value = salvo.complemento;
+        }
+      } catch (_) {}
+
+      modalBackdrop.style.display = 'flex';
+      inputNome.focus();
+    }
+
+    document.getElementById('btnEscolhaDelivery').addEventListener('click', () => abrirModalAtendimento('DELIVERY'));
+    document.getElementById('btnEscolhaRetirada').addEventListener('click', () => abrirModalAtendimento('RETIRADA'));
+
+    document.getElementById('btnFecharModal').addEventListener('click', () => {
+      modalBackdrop.style.display = 'none';
+    });
+
+    modalBackdrop.addEventListener('click', (e) => {
+      if (e.target === modalBackdrop) modalBackdrop.style.display = 'none';
+    });
+
+    formAtendimento.addEventListener('submit', (e) => {
+      e.preventDefault();
+      let enderecoCompleto = '';
+      if (tipoSelecionado === 'DELIVERY') {
+        const comp = inputComplemento.value.trim() ? ` (${inputComplemento.value.trim()})` : '';
+        enderecoCompleto = `${inputRua.value.trim()}, ${inputNumero.value.trim()}${comp} - ${inputBairro.value.trim()}, ${inputCidade.value.trim()} - CEP ${inputCep.value.trim()}`;
+      }
+      const dados = {
+        tipo: tipoSelecionado,
+        nome: inputNome.value.trim(),
+        telefone: inputTelefone.value.trim(),
+        cep: inputCep.value.trim(),
+        numero: inputNumero.value.trim(),
+        rua: inputRua.value.trim(),
+        bairro: inputBairro.value.trim(),
+        cidade: inputCidade.value.trim(),
+        complemento: inputComplemento.value.trim(),
+        endereco: enderecoCompleto
+      };
+      localStorage.setItem('churrasqueiro_atendimento', JSON.stringify(dados));
+      window.location.href = 'cardapio/cardapio.html';
+    });
+  </script>
 </body>
 </html>

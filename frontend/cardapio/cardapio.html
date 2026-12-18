@@ -256,12 +256,54 @@
 
       <div class="sacola-footer">
         
-        <div class="sacola-mesa-box">
+        <div class="sacola-mesa-box" style="margin-bottom: 10px;">
+          <label for="selectTipoAtendimento">
+            <i class="fa-solid fa-motorcycle"></i>
+            <span>Tipo de Pedido:</span>
+          </label>
+          <select id="selectTipoAtendimento" style="width: 100%; padding: 10px; background: #18181b; color: #fff; border: 1px solid #3f3f46; border-radius: 8px;">
+            <option value="DELIVERY">Delivery (Entrega)</option>
+            <option value="RETIRADA">Retirada no Balcão</option>
+            <option value="PRESENCIAL">Presencial (Mesa)</option>
+          </select>
+        </div>
+
+        <div class="sacola-mesa-box" id="boxMesaCliente" style="display: none;">
           <label for="inputMesaCliente">
             <i class="fa-solid fa-chair"></i>
-            <span>Número da Mesa / Nome:</span>
+            <span>Selecionar Mesa:</span>
           </label>
-          <input type="text" id="inputMesaCliente" placeholder="Ex: Mesa 04 ou Balcão" value="Mesa 01" required />
+          <select id="inputMesaCliente">
+            <option value="Mesa 01">Mesa 01</option>
+            <option value="Mesa 02">Mesa 02</option>
+            <option value="Mesa 03">Mesa 03</option>
+            <option value="Mesa 04">Mesa 04</option>
+            <option value="Mesa 05">Mesa 05</option>
+            <option value="Mesa 06">Mesa 06</option>
+            <option value="Mesa 07">Mesa 07</option>
+            <option value="Mesa 08">Mesa 08</option>
+          </select>
+          <input type="text" id="inputNomeClienteMesa" placeholder="Nome do cliente na mesa (opcional)" style="margin-top: 8px;" />
+        </div>
+
+        <div class="sacola-mesa-box" id="boxDeliveryCliente">
+          <label for="inputNomeCliente">
+            <i class="fa-solid fa-user"></i>
+            <span>Nome:</span>
+          </label>
+          <input type="text" id="inputNomeCliente" placeholder="Ex: João Silva" style="width: 100%; margin-bottom: 8px;" />
+          <label for="inputTelefoneCliente">
+            <i class="fa-solid fa-phone"></i>
+            <span>Telefone / WhatsApp:</span>
+          </label>
+          <input type="tel" id="inputTelefoneCliente" placeholder="Ex: (81) 99999-9999" style="width: 100%; margin-bottom: 8px;" />
+          <div id="campoEnderecoWrapper">
+            <label for="inputEnderecoDelivery">
+              <i class="fa-solid fa-location-dot"></i>
+              <span>Endereço de Entrega:</span>
+            </label>
+            <input type="text" id="inputEnderecoDelivery" placeholder="Ex: Rua das Flores, 120 - Centro" style="width: 100%;" />
+          </div>
         </div>
 
         <div class="sacola-obs-box">
@@ -270,6 +312,29 @@
             <span>Observações para a Cozinha:</span>
           </label>
           <input type="text" id="inputObsCliente" placeholder="Ex: Ponto da carne, sem cebola..." />
+        </div>
+
+        <div class="sacola-obs-box">
+          <label for="selectFormaPagamento">
+            <i class="fa-solid fa-credit-card"></i>
+            <span>Forma de Pagamento:</span>
+          </label>
+          <select id="selectFormaPagamento" style="width: 100%; background: #0f0f12; border: 1px solid #27272a; color: #f4f4f5; border-radius: 10px; padding: 11px 14px; font-size: 0.9rem;">
+            <option value="PIX">PIX (Chave Pix)</option>
+            <option value="CREDITO">Cartão de Crédito</option>
+            <option value="DEBITO">Cartão de Débito</option>
+            <option value="ESPECIE">Dinheiro (Espécie)</option>
+          </select>
+
+          <div id="boxInfoPix" style="margin-top: 10px; padding: 12px; border-radius: 10px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.85rem; color: #e4e4e7;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
+              <span><strong style="color: #34d399;">Chave PIX:</strong> <code id="chavePixTexto" style="color: #fff;">churrasqueiro@pix.com.br</code></span>
+              <button type="button" id="btnCopiarPix" style="background: #10b981; color: #052e16; border: none; border-radius: 6px; padding: 4px 10px; font-weight: 700; cursor: pointer; font-size: 0.75rem;">
+                Copiar
+              </button>
+            </div>
+            <div><strong style="color: #34d399;">Valor a pagar:</strong> <span id="valorPixDisplay">R$ 0,00</span></div>
+          </div>
         </div>
 
         <div class="sacola-total-linha">
@@ -443,7 +508,7 @@
   <div class="toast-container" id="toastContainer"></div>
 
   <script src="../shared/js/auth.js"></script>
-  <script src="cardapio.service.js"></script>
-  <script src="cardapio.js"></script>
+  <script src="cardapio.service.js?v=20261209"></script>
+  <script src="cardapio.js?v=20261209b"></script>
 </body>
 </html>

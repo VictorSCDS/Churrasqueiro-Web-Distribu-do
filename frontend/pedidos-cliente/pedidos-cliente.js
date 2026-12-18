@@ -19,6 +19,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const staffUserPanel = document.getElementById('staffUserPanel');
     const seletorComandasBox = document.getElementById('seletorComandasBox');
     const selectComandaAtiva = document.getElementById('selectComandaAtiva');
+    const mapaMesasGrid = document.getElementById('mapaMesasGrid');
+    const pedidosOnlineGrid = document.getElementById('pedidosOnlineGrid');
+    const inputBuscarComanda = document.getElementById('inputBuscarComanda');
+    const btnBuscarComanda = document.getElementById('btnBuscarComanda');
+
+    const MESAS_SALAO = ['Mesa 01', 'Mesa 02', 'Mesa 03', 'Mesa 04', 'Mesa 05', 'Mesa 06', 'Mesa 07', 'Mesa 08'];
 
     const usuarioLogado = typeof getUsuarioLogado === 'function' ? getUsuarioLogado() : null;
     const isStaff = Boolean(usuarioLogado && usuarioLogado.cargo);
@@ -75,24 +81,161 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function atualizarSeletorComandas(pedidos, pedidoAtual) {
-        if (!selectComandaAtiva || !seletorComandasBox) return;
+        if (!seletorComandasBox) return;
 
-        if (pedidos.length > 1 || isStaff) {
-            seletorComandasBox.style.display = 'block';
-
-            const currentSelected = pedidoAtual ? String(pedidoAtual.id) : '';
-            const optionsHtml = pedidos.map(p => `
-                <option value="${p.id}" ${String(p.id) === currentSelected ? 'selected' : ''}>
-                    Comanda #${p.id} - ${p.mesa} (${p.status}) - ${formatarMoeda(p.total)}
-                </option>
-            `).join('');
-
-            if (selectComandaAtiva.innerHTML !== optionsHtml) {
-                selectComandaAtiva.innerHTML = optionsHtml;
-            }
-        } else {
+        if (!isStaff) {
             seletorComandasBox.style.display = 'none';
+            return;
         }
+
+        seletorComandasBox.style.display = 'block';
+        const pedidosAtivos = pedidos.filter(p => p.status !== 'ENTREGUE');
+        const contagemLivresEl = document.getElementById('contagemMesasLivres');
+        const contagemOcupadasEl = document.getElementById('contagemMesasOcupadas');
+        const pedidosOnlineSecao = document.getElementById('pedidosOnlineSecao');
+        let totalLivres = 0;
+        let totalOcupadas = 0;
+
+        if (mapaMesasGrid) {
+            mapaMesasGrid.innerHTML = '';
+            MESAS_SALAO.forEach(nomeMesaSalao => {
+                const numeroMesa = nomeMesaSalao.replace(/\D/g, '');
+                const pedidoMesa = pedidosAtivos.find(p =>
+                    (p.mesa || '').toLowerCase().includes(nomeMesaSalao.toLowerCase())
+                );
+                const card = document.createElement('button');
+                card.type = 'button';
+
+                if (pedidoMesa) {
+                    totalOcupadas++;
+                    const isSelecionada = pedidoAtual && pedidoAtual.id === pedidoMesa.id;
+                    card.className = `mesa-card mesa-ocupada ${isSelecionada ? 'mesa-selecionada' : ''}`;
+                    const clienteInfo = (pedidoMesa.mesa || '')
+                        .replace(new RegExp(nomeMesaSalao, 'i'), '')
+                        .replace(/^[\s\-|•]+/, '')
+                        .trim();
+                    const nomeClienteExibicao = clienteInfo || 'Cliente no salão';
+                    const statusLabel = (pedidoMesa.status || '').replace('_', ' ');
+
+                    card.innerHTML = `
+                        <div class="mesa-card-topo">
+                            <span class="mesa-comanda-tag">Comanda #${pedidoMesa.id}</span>
+                            <span class="mesa-badge">Ocupada</span>
+                        </div>
+                        <div class="mesa-ilustracao">
+                            <span class="cadeira cadeira-top"></span>
+                            <span class="cadeira cadeira-bottom"></span>
+                            <span class="cadeira cadeira-left"></span>
+                            <span class="cadeira cadeira-right"></span>
+                            <div class="tampo-mesa">
+                                <span class="tampo-numero">${numeroMesa}</span>
+                                <span class="tampo-sub">Mesa</span>
+                            </div>
+                        </div>
+                        <div class="mesa-rodape">
+                            <div class="mesa-cliente-nome" title="${nomeClienteExibicao}">
+                                <i class="fa-solid fa-user" style="font-size: 0.72rem; color: #a1a1aa;"></i>
+                                <span>${nomeClienteExibicao}</span>
+                            </div>
+                            <div class="mesa-status-linha">
+                                <span class="mesa-valor">${formatarMoeda(pedidoMesa.total)}</span>
+                                <span class="mesa-status-pill">${statusLabel}</span>
+                            </div>
+                        </div>
+                    `;
+                    card.addEventListener('click', () => {
+                        localStorage.setItem('churrasqueiro_ultimo_pedido_id', String(pedidoMesa.id));
+                        renderizarPedido();
+                    });
+                } else {
+                    totalLivres++;
+                    card.className = 'mesa-card mesa-livre';
+                    card.innerHTML = `
+                        <div class="mesa-card-topo">
+                            <span class="mesa-comanda-tag" style="color: #86efac;">${nomeMesaSalao}</span>
+                            <span class="mesa-badge">Livre</span>
+                        </div>
+                        <div class="mesa-ilustracao">
+                            <span class="cadeira cadeira-top"></span>
+                            <span class="cadeira cadeira-bottom"></span>
+                            <span class="cadeira cadeira-left"></span>
+                            <span class="cadeira cadeira-right"></span>
+                            <div class="tampo-mesa">
+                                <span class="tampo-numero">${numeroMesa}</span>
+                                <span class="tampo-sub">Livre</span>
+                            </div>
+                        </div>
+                        <div class="mesa-rodape" style="border-top-color: rgba(34, 197, 94, 0.22);">
+                            <div class="mesa-cliente-nome">
+                                <i class="fa-solid fa-plus-circle"></i>
+                                <span>Abrir Comanda</span>
+                            </div>
+                            <div class="mesa-status-linha" style="justify-content: center; color: #86efac; opacity: 0.85;">
+                                <span>Clique para atender</span>
+                            </div>
+                        </div>
+                    `;
+                    card.addEventListener('click', () => {
+                        window.location.href = `../cardapio/cardapio.html?mesa=${encodeURIComponent(nomeMesaSalao)}`;
+                    });
+                }
+                mapaMesasGrid.appendChild(card);
+            });
+        }
+
+        if (contagemLivresEl) contagemLivresEl.textContent = String(totalLivres);
+        if (contagemOcupadasEl) contagemOcupadasEl.textContent = String(totalOcupadas);
+
+        if (pedidosOnlineGrid) {
+            pedidosOnlineGrid.innerHTML = '';
+            const outrosAtivos = pedidosAtivos.filter(p =>
+                !MESAS_SALAO.some(m => (p.mesa || '').toLowerCase().includes(m.toLowerCase()))
+            );
+            if (pedidosOnlineSecao) {
+                pedidosOnlineSecao.style.display = outrosAtivos.length > 0 ? 'block' : 'none';
+            }
+            outrosAtivos.forEach(pedido => {
+                const isSelecionada = pedidoAtual && pedidoAtual.id === pedido.id;
+                const isDelivery = (pedido.mesa || '').startsWith('Delivery');
+                const icone = isDelivery ? 'fa-motorcycle' : 'fa-bag-shopping';
+                const statusLabel = (pedido.status || '').replace('_', ' ');
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.className = `online-card ${isSelecionada ? 'mesa-selecionada' : ''}`;
+                card.innerHTML = `
+                    <div class="mesa-card-topo">
+                        <span><i class="fa-solid ${icone}" style="color: var(--primary-red); margin-right: 6px;"></i>Comanda #${pedido.id}</span>
+                        <span class="mesa-status-pill">${statusLabel}</span>
+                    </div>
+                    <div class="mesa-cliente-nome" style="justify-content: flex-start;">${pedido.mesa}</div>
+                    <div class="mesa-status-linha">
+                        <span style="color: #a1a1aa;">Total do pedido</span>
+                        <span class="mesa-valor">${formatarMoeda(pedido.total)}</span>
+                    </div>
+                `;
+                card.addEventListener('click', () => {
+                    localStorage.setItem('churrasqueiro_ultimo_pedido_id', String(pedido.id));
+                    renderizarPedido();
+                });
+                pedidosOnlineGrid.appendChild(card);
+            });
+        }
+    }
+
+    if (btnBuscarComanda && inputBuscarComanda) {
+        btnBuscarComanda.addEventListener('click', async () => {
+            const idBuscado = Number(inputBuscarComanda.value);
+            if (!idBuscado || idBuscado <= 0) return;
+
+            const pedidoEncontrado = await pedidosClienteService.obterPedidoPorId(idBuscado);
+            if (!pedidoEncontrado) {
+                alert(`Comanda #${idBuscado} não encontrada.`);
+                return;
+            }
+
+            localStorage.setItem('churrasqueiro_ultimo_pedido_id', String(idBuscado));
+            await atualizarTudo();
+        });
     }
 
     if (selectComandaAtiva) {
@@ -102,11 +245,14 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    function atualizarStatusVisual(status) {
+    function atualizarStatusVisual(status, mesaLabel) {
         etapaRecebido.classList.remove('ativa', 'concluida');
         etapaPreparo.classList.remove('ativa', 'concluida');
         etapaPronto.classList.remove('ativa', 'concluida');
         if (etapaEntregue) etapaEntregue.classList.remove('ativa', 'concluida');
+
+        const isDelivery = (mesaLabel || '').startsWith('Delivery');
+        const isRetirada = (mesaLabel || '').startsWith('Retirada');
 
         if (status === 'EM_PREPARO') {
             linhaProgresso.style.width = '35%';
@@ -124,7 +270,13 @@ document.addEventListener('DOMContentLoaded', () => {
             etapaPronto.classList.add('ativa');
 
             tituloMensagem.textContent = 'O seu pedido está pronto!';
-            subtituloMensagem.textContent = 'Tudo no ponto certo! O garçom está a caminho para levar à sua mesa.';
+            if (isDelivery) {
+                subtituloMensagem.textContent = 'Tudo pronto! O seu pedido acabou de sair para entrega.';
+            } else if (isRetirada) {
+                subtituloMensagem.textContent = 'Tudo pronto! Você já pode retirar o seu pedido no balcão.';
+            } else {
+                subtituloMensagem.textContent = 'Tudo no ponto certo! O garçom está a caminho para levar à sua mesa.';
+            }
         } else if (status === 'ENTREGUE') {
             linhaProgresso.style.width = '100%';
 
@@ -169,7 +321,7 @@ document.addEventListener('DOMContentLoaded', () => {
         numeroComanda.textContent = `#${pedido.id || '101'}`;
         nomeMesa.textContent = pedido.mesa || 'Mesa 01';
 
-        atualizarStatusVisual(pedido.status || 'RECEBIDO');
+        atualizarStatusVisual(pedido.status || 'RECEBIDO', pedido.mesa || '');
 
         if (pedido.itens && pedido.itens.length > 0) {
             listaItensCliente.innerHTML = pedido.itens.map(item => `
